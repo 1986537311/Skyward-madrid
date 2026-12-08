@@ -2579,6 +2579,7 @@ dependencies = [
  "prost",
  "rsproperties",
  "skyward-block",
+ "skyward-bootimg",
  "skyward-config",
  "skyward-sys",
  "skyward-vab",
