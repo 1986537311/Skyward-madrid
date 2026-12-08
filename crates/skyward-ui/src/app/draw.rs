@@ -81,6 +81,15 @@ impl App {
                 self.bar.jump(bar);
             }
         }
+        // The page the recovery starts on has nothing to go back to, so it
+        // shows no way back even where its layout draws one. The file
+        // manager keeps its way back to leave it when it is the only page.
+        let root = self.stack.len() <= 1 && self.screen() != Screen::Files;
+        if root
+            && let Some(frame) = self.frame.as_mut()
+        {
+            frame.back = false;
+        }
         self.frame.as_ref().expect("rendered above")
     }
 
@@ -183,42 +192,49 @@ impl App {
     /// as the panel goes off or comes up.
     pub fn compose(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
         let charge = self.charging.as_ref().map_or(0.0, |c| c.shown.level(now));
-        if charge < 1.0 {
-            self.compose_page(out, f, info, clock, now);
-        }
-        if charge > 0.0 {
-            self.compose_charging(out, f, info, charge, now);
+        let aod = self.aod.filter(|at| now >= *at && now.saturating_sub(*at) < AOD_MS);
+        let shown = fmt::clock_shown(clock, self.state.hour12);
+        if charge < 1.0 && aod.is_none() {
+            self.compose_page(out, f, info, &shown, now);
         }
         out.dim(self.curtain.level(now));
+        if charge > 0.0 {
+            self.compose_charging(out, f, info, clock, charge);
+        } else if aod.is_some() {
+            self.compose_aod(out, f, info, clock);
+        }
     }
 
     /// The charging screen, `level` of the way over the page drawn on `out`.
-    fn compose_charging(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, level: f32, now: u64) {
+    fn compose_charging(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, level: f32) {
         let battery = info.battery.as_ref().expect("a cable went in on a phone whose battery is read");
         let (t, lang) = (self.full_theme(), self.state.lang);
-        if !self.charge_art.as_ref().is_some_and(|a| a.shows(lang, battery)) {
-            self.charge_art = Some(charge::Art::new(f, &t.m, lang, battery).expect("the screens' face takes the charging screen's weight"));
+        let shown = fmt::clock_shown(clock, self.state.hour12);
+        let date = fmt::aod_date(lang, jiff::Timestamp::now().as_second(), self.state.time_zone, self.state.aod_date);
+        if !self.charge_art.as_ref().is_some_and(|a| a.shows(battery, &shown, &date)) {
+            self.charge_art = Some(charge::Art::new(f, &t.m, battery, &shown, &date).expect("the screens' face takes the charging screen's weight"));
         }
-        let since = self.charging.as_ref().map_or(now, |c| c.since);
-        let dither = match &mut self.split {
-            Some(sp) => sp
-                .charge_dither
-                .get_or_insert_with(|| glow::Dither::new(out.w as usize, out.h as usize)),
-            None => {
-                if self.dither.as_ref().is_none_or(|d| !d.matches(out.w as usize, out.h as usize, 0)) {
-                    self.dither = Some(glow::Dither::new(out.w as usize, out.h as usize));
-                }
-                self.dither.as_mut().expect("inserted above")
-            }
-        };
         let art = self.charge_art.as_ref().expect("drawn above");
         if level >= 1.0 {
-            charge::draw(out, art, &t.m, battery.level, now.saturating_sub(since), dither);
+            charge::draw(out, art);
         } else {
             let screen = self.charge_canvas.get_or_insert_with(|| Canvas::new(out.w, out.h));
-            charge::draw(screen, art, &t.m, battery.level, now.saturating_sub(since), dither);
+            charge::draw(screen, art);
             out.lay(screen, 0, 0, level);
         }
+    }
+
+    /// The always-on screen a touch on the dark panel brings up: the same
+    /// art as the charging screen, on black.
+    fn compose_aod(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str) {
+        let battery = info.battery.as_ref().expect("the always-on screen shows a phone whose battery is read");
+        let (t, lang) = (self.full_theme(), self.state.lang);
+        let shown = fmt::clock_shown(clock, self.state.hour12);
+        let date = fmt::aod_date(lang, jiff::Timestamp::now().as_second(), self.state.time_zone, self.state.aod_date);
+        if !self.charge_art.as_ref().is_some_and(|a| a.shows(battery, &shown, &date)) {
+            self.charge_art = Some(charge::Art::new(f, &t.m, battery, &shown, &date).expect("the screens' face takes the always-on clock's weight"));
+        }
+        charge::draw(out, self.charge_art.as_ref().expect("drawn above"));
     }
 
     /// The visible part of the page, pulled past an end if it is, its large
@@ -229,7 +245,7 @@ impl App {
     /// composes the navigation sidebar on the left and the detail pane on
     /// the right before overlaying the full-width status bar and toast.
     fn compose_page(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
-        if self.toast.as_ref().is_some_and(|m| now >= m.1) {
+        if self.toast.as_ref().is_some_and(|m| now >= m.2) {
             self.toast = None;
         }
         if self.split_active() {
@@ -249,8 +265,9 @@ impl App {
             let full_t = self.full_theme();
             self.draw_back_cue(out, &full_t, now);
             widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status);
-            if let Some((text, _)) = &self.toast {
-                widgets::toast(out, &full_t, f, text);
+            if let Some((text, at, until)) = &self.toast {
+                let (level, rise) = toast_motion(*at, *until, now);
+                widgets::toast(out, &full_t, f, text, level, rise);
             }
             return;
         }
@@ -278,8 +295,9 @@ impl App {
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
-        if let Some((text, _)) = &self.toast {
-            widgets::toast(out, &t, f, text);
+        if let Some((text, at, until)) = &self.toast {
+            let (level, rise) = toast_motion(*at, *until, now);
+            widgets::toast(out, &t, f, text, level, rise);
         }
     }
 
@@ -520,6 +538,9 @@ impl App {
                 self.spare.clear();
             }
             press_row(out);
+            if let Some(keyboard) = &frame.keyboard {
+                out.put(keyboard, (out.h - keyboard.h) as i32);
+            }
             if let Some(fold) = &frame.fold {
                 let (_, words) = self.search_words.as_ref().expect("a folding search bar's words are made with its page");
                 fold.draw(out, t, words, offset);
@@ -538,9 +559,6 @@ impl App {
                 Some(r) => widgets::search_bar_held(out, t, r),
                 None => {}
             }
-        }
-        if let Some(caret) = frame.caret.as_ref().filter(|_| view.caret) {
-            out.lay(&caret.art, caret.x, caret.y - offset as i32, 1.0);
         }
         let bar = view.bar;
         let strip = frame.pinned.as_ref().map(|p| (p, pinned_top(t, p, offset)));
@@ -566,7 +584,9 @@ impl App {
         }
         if frame.back {
             let (_, chip, x, y) = self.chip.as_ref().expect("a page's `<` is drawn with it");
-            out.lay(chip, *x, *y, bar);
+            // The way back stays on a page that has one, even while its
+            // bar is still folded away under the large title.
+            out.lay(chip, *x, *y, bar.max(1.0));
             if pressing == Some(Action::Back) {
                 widgets::back_held(out, t);
             } else {
@@ -582,12 +602,35 @@ impl App {
                 widgets::button_glyph(out, t, glyph, t.pal.text);
             }
         }
-        if frame.back || frame.button.is_some() {
+        for (i, (glyph, action)) in frame.tools.iter().enumerate() {
+            let r = widgets::tool_rect(t, i, frame.tools.len());
+            let (chip, x, y) = widgets::tool_chip(t, i, frame.tools.len());
+            out.lay(&chip, x, y, bar);
+            widgets::tool_glyph(
+                out,
+                t,
+                *glyph,
+                r,
+                if pressing == Some(*action) {
+                    t.pal.accent
+                } else {
+                    t.pal.text
+                },
+            );
+        }
+        if frame.back || frame.button.is_some() || !frame.tools.is_empty() {
             shine(out, Group::Fixed);
         }
         let level = view.title;
         let blur = if frame.hero.is_some() { 0.0 } else { (1.0 - level) * m.dp(TITLE_BLUR_DP) };
         draw_faded(out, small, 0.0, 0.0, t.pal.text, level, blur);
+        if let Some(dialog) = &frame.dialog {
+            out.lay(&dialog.canvas, dialog.x, dialog.y, 1.0);
+        }
+        if let Some(caret) = frame.caret.as_ref().filter(|_| view.caret) {
+            let down = if frame.dialog.is_some() { 0 } else { offset as i32 };
+            out.lay(&caret.art, caret.x, caret.y - down, 1.0);
+        }
     }
 
     /// Where a page sliding in over the page left, or the page left
@@ -685,8 +728,9 @@ impl App {
         draw_faded(out, cross, 0.0, 0.0, t.pal.text, shown, blur);
         self.morph = Some(morph);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
-        if let Some((text, _)) = &self.toast {
-            widgets::toast(out, &t, f, text);
+        if let Some((text, at, until)) = &self.toast {
+            let (level, rise) = toast_motion(*at, *until, now);
+            widgets::toast(out, &t, f, text, level, rise);
         }
     }
 
@@ -708,6 +752,14 @@ impl App {
         self.title = title_fade(hero);
         self.bar = bar_fade(hero);
         self.snap = true;
+    }
+
+    /// The shared storage's server started at `url`, or stopped.
+    pub fn set_file_serve_url(&mut self, url: Option<String>) {
+        if self.state.file_serve_url != url {
+            self.state.file_serve_url = url;
+            self.refresh();
+        }
     }
 
     /// Show the user what the runtime has to say about work it was asked
@@ -743,9 +795,18 @@ impl App {
     }
 
     pub(super) fn say(&mut self, text: &str, now: u64) {
-        self.toast = Some((text.to_string(), now + TOAST_MS));
+        self.toast = Some((text.to_string(), now, now + TOAST_MS));
         self.dirty = true;
     }
+}
+
+/// How a message stands at `now`: how far in it is, and how far from its
+/// rest it shows, easing in as it appears and away as it goes.
+fn toast_motion(from: u64, until: u64, now: u64) -> (f32, f32) {
+    let enter = (now.saturating_sub(from) as f32 / TOAST_IN_MS as f32).min(1.0);
+    let leave = (until.saturating_sub(now) as f32 / TOAST_OUT_MS as f32).min(1.0);
+    let level = enter.min(leave);
+    (level, (1.0 - level) * 8.0)
 }
 
 #[cfg(test)]

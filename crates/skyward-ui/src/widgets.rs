@@ -987,20 +987,155 @@ fn chip(t: &Theme, (cx, cy, r): (f32, f32, f32)) -> (Canvas, i32, i32) {
     (c, x0, y0)
 }
 
-/// A short message in a dark capsule above the bottom edge, on as many
-/// lines as it takes between the screen's margins.
-pub fn toast(c: &mut Canvas, t: &Theme, f: &Fonts, text: &str) {
-    let m = &t.m;
-    let px = m.sub_px;
-    let (side, line_h) = (m.dp(20.0), m.dp(44.0));
-    let lines = wrap(c, &f.heading, text, px, m.w as f32 - m.margin * 2.0 - side * 2.0);
-    let widest = lines.iter().map(|line| c.text_width(&f.heading, line, px)).fold(0.0, f32::max);
-    let (w, h) = (widest + side * 2.0, line_h + m.sub_pitch * lines.len().saturating_sub(1) as f32);
-    let (x, y) = ((m.w as f32 - w) / 2.0, m.h as f32 - m.dp(120.0));
-    c.fill_round_rect(x, y, w, h, line_h / 2.0, Rgba::rgb(30, 30, 30).with_alpha(235));
-    for (k, line) in lines.iter().enumerate() {
-        c.text_center(&f.heading, line, m.w as f32 / 2.0, y + line_h / 2.0 + m.sub_pitch * k as f32, px, Rgba::rgb(255, 255, 255));
+/// A short message in a card above the bottom edge, as the system shows
+/// one: the settings' gear in an app's tile at the left, and the words
+/// centred beside it, wrapped when they take more than a line. The card
+/// is acrylic: the page behind it blurred and tinted, with a lit rim.
+/// `level` fades it in and away, and `rise` lifts it the last dp into place.
+pub fn toast(c: &mut Canvas, t: &Theme, f: &Fonts, text: &str, level: f32, rise: f32) {
+    if level <= 0.0 {
+        return;
     }
+    let m = &t.m;
+    let pad = m.dp(16.0);
+    let tile = m.dp(26.0);
+    let gap = m.dp(12.0);
+    let px = m.sub_px;
+    // Wide enough for sixteen characters of the words, as the system's own
+    // notices are, and never closer to the screen's sides than 12dp.
+    let most = m.dp(302.0).min(m.w as f32 - m.dp(24.0));
+    let lines = wrap(c, &f.heading, text, px, most - pad * 2.0 - tile - gap);
+    let widest = lines.iter().map(|l| c.text_width(&f.heading, l, px)).fold(0.0, f32::max);
+    let card_w = (widest + pad * 2.0 + tile + gap).clamp(m.dp(176.0), most);
+    let line_h = m.dp(21.0);
+    let h = (line_h * lines.len() as f32 + pad * 2.0).max(tile + pad * 1.5);
+    let (x, y) = ((m.w as f32 - card_w) / 2.0, m.h as f32 - m.dp(112.0) - h + m.dp(rise));
+    let alpha = |a: u8| (a as f32 * level).round() as u8;
+    let radius = m.card_radius;
+    c.shadow_round_rect(x, y, card_w, h, radius, m.dp(12.0), Rgba::rgb(0, 0, 0).with_alpha(alpha(40)));
+    // The backdrop, blurred and let through the card's rounded shape.
+    if c.whole() {
+        let (bx, by) = (x.floor().max(0.0) as u32, y.floor().max(0.0) as u32);
+        let bw = (card_w.ceil() as u32 + 1).min(c.w - bx);
+        let bh = (h.ceil() as u32 + 1).min(c.h - by);
+        let mut back = c.crop(bx, by, bw, bh);
+        blur_rgb(&mut back, (m.dp(13.0) as usize).max(1));
+        for py in 0..bh {
+            for qx in 0..bw {
+                let cov = round_cover(qx as f32 + 0.5, py as f32 + 0.5, bw as f32, bh as f32, radius) * level;
+                if cov > 0.0 {
+                    let i = ((py * bw + qx) * 4) as usize;
+                    let p = Rgba { r: back.data[i], g: back.data[i + 1], b: back.data[i + 2], a: 255 };
+                    c.blend((bx + qx) as i32, (by + py) as i32, p, cov);
+                }
+            }
+        }
+    }
+    // The tint the frosted glass takes, and the rim that catches the light.
+    let (tint, tint_a, rim_a) = if t.dark {
+        (Rgba::rgb(40, 40, 45), 170, 46)
+    } else {
+        (Rgba::rgb(255, 255, 255), 168, 96)
+    };
+    c.fill_round_rect(x, y, card_w, h, radius, tint.with_alpha(alpha(tint_a)));
+    c.stroke_round_rect(x, y, card_w, h, radius, m.dp(0.8), Rgba::rgb(255, 255, 255).with_alpha(alpha(rim_a)));
+    // The settings' gear, white on MIUI's blue tile.
+    let (tx, ty) = (x + pad, y + (h - tile) / 2.0);
+    c.fill_round_rect(tx, ty, tile, tile, m.dp(8.0), t.pal.accent.with_alpha(alpha(t.pal.accent.a)));
+    icons::glyph(c, Icon::Gear, tx + tile / 2.0, ty + tile / 2.0, tile * 0.68, Rgba::rgb(255, 255, 255).with_alpha(alpha(255)));
+    let text_cx = x + pad + tile + gap + (card_w - pad * 2.0 - tile - gap) / 2.0;
+    let first = y + (h - line_h * lines.len() as f32) / 2.0 + line_h / 2.0;
+    for (k, line) in lines.iter().enumerate() {
+        c.text_center(&f.heading, line, text_cx, first + line_h * k as f32, px, t.pal.text.with_alpha(alpha(t.pal.text.a)));
+    }
+}
+
+/// How much of a pixel at (`x`, `y`) lies inside a `w`×`h` rounded rect of
+/// radius `r`, from 0 to 1, eased over the last pixel at its corners.
+fn round_cover(x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
+    let (cx, cy) = (x.clamp(r, w - r), y.clamp(r, h - r));
+    let d = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt();
+    (r - d + 0.5).clamp(0.0, 1.0)
+}
+
+/// Blur the colours of `c` by about `radius` pixels each way: two box
+/// passes over rows and columns, close to a Gaussian half as wide.
+fn blur_rgb(c: &mut Canvas, radius: usize) {
+    let (w, h) = (c.w as usize, c.h as usize);
+    if radius == 0 || w == 0 || h == 0 {
+        return;
+    }
+    let mut a = c.data.clone();
+    let mut b = vec![0u8; a.len()];
+    for _ in 0..2 {
+        for y in 0..h {
+            let mut sum = [0u32; 3];
+            let mut n = 0u32;
+            for x in 0..=radius.min(w - 1) {
+                let i = (y * w + x) * 4;
+                for k in 0..3 {
+                    sum[k] += a[i + k] as u32;
+                }
+                n += 1;
+            }
+            for x in 0..w {
+                let i = (y * w + x) * 4;
+                for k in 0..3 {
+                    b[i + k] = (sum[k] / n) as u8;
+                }
+                b[i + 3] = 255;
+                if let Some(drop) = x.checked_sub(radius) {
+                    let j = (y * w + drop) * 4;
+                    for k in 0..3 {
+                        sum[k] -= a[j + k] as u32;
+                    }
+                    n -= 1;
+                }
+                let add = x + radius + 1;
+                if add < w {
+                    let j = (y * w + add) * 4;
+                    for k in 0..3 {
+                        sum[k] += a[j + k] as u32;
+                    }
+                    n += 1;
+                }
+            }
+        }
+        for x in 0..w {
+            let mut sum = [0u32; 3];
+            let mut n = 0u32;
+            for y in 0..=radius.min(h - 1) {
+                let i = (y * w + x) * 4;
+                for k in 0..3 {
+                    sum[k] += b[i + k] as u32;
+                }
+                n += 1;
+            }
+            for y in 0..h {
+                let i = (y * w + x) * 4;
+                for k in 0..3 {
+                    a[i + k] = (sum[k] / n) as u8;
+                }
+                a[i + 3] = 255;
+                if let Some(drop) = y.checked_sub(radius) {
+                    let j = (drop * w + x) * 4;
+                    for k in 0..3 {
+                        sum[k] -= b[j + k] as u32;
+                    }
+                    n -= 1;
+                }
+                let add = y + radius + 1;
+                if add < h {
+                    let j = (add * w + x) * 4;
+                    for k in 0..3 {
+                        sum[k] += b[j + k] as u32;
+                    }
+                    n += 1;
+                }
+            }
+        }
+    }
+    c.data = a;
 }
 
 /// A text centred on `cx`, on as many lines as it takes in `max_w`, the
@@ -1110,6 +1245,11 @@ pub enum Glyph {
     Terminal,
     /// A tick: keep what was done.
     Done,
+    Search,
+    Plus,
+    Sort,
+    FolderPlus,
+    Sliders,
 }
 
 /// The centre and radius of the round button at the right end of the bar,
@@ -1125,9 +1265,93 @@ pub fn button_rect(t: &Theme) -> Rect {
     Rect::new(t.m.w as f32 - b.x - b.w, b.y, b.w, b.h)
 }
 
+/// Where tool `i` of `count` stands at the right of the bar, the rightmost
+/// last.
+pub fn tool_rect(t: &Theme, i: usize, count: usize) -> Rect {
+    let (cx, cy, _) = button_disc(t);
+    let step = t.m.dp(56.0);
+    let x = cx - (count.saturating_sub(1) - i) as f32 * step - step / 2.0;
+    Rect::new(x, cy - step / 2.0, step, step)
+}
+
+/// A tool's glyph in its place.
+pub fn tool_glyph(c: &mut Canvas, t: &Theme, glyph: Glyph, rect: Rect, color: Rgba) {
+    let (cx, cy) = rect.centre();
+    let sw = t.m.back_stroke;
+    let at = |x: f32, y: f32| (cx + t.m.dp(x), cy + t.m.dp(y));
+    match glyph {
+        Glyph::Search => {
+            let (icx, icy, ring) = (at(-1.0, -2.0).0, at(-1.0, -2.0).1, t.m.dp(7.0));
+            c.stroke_circle(icx, icy, ring, sw, color);
+            let k = ring * std::f32::consts::FRAC_1_SQRT_2;
+            c.line(icx + k, icy + k, at(8.0, 8.0).0, at(8.0, 8.0).1, sw, color);
+        }
+        Glyph::Plus => {
+            c.line(
+                at(0.0, -8.0).0,
+                at(0.0, -8.0).1,
+                at(0.0, 8.0).0,
+                at(0.0, 8.0).1,
+                sw,
+                color,
+            );
+            c.line(
+                at(-8.0, 0.0).0,
+                at(-8.0, 0.0).1,
+                at(8.0, 0.0).0,
+                at(8.0, 0.0).1,
+                sw,
+                color,
+            );
+        }
+        Glyph::Sort => {
+            for (y, half) in [(-6.0, 7.0), (0.0, 4.5), (6.0, 2.0)] {
+                c.line(
+                    at(-half, y).0,
+                    at(-half, y).1,
+                    at(half, y).0,
+                    at(half, y).1,
+                    sw,
+                    color,
+                );
+            }
+        }
+        Glyph::FolderPlus => {
+            let outline = [(-9.0, 7.0), (-9.0, -3.0), (-4.0, -3.0), (-2.0, -6.0), (9.0, -6.0), (9.0, 7.0), (-9.0, 7.0)];
+            for pair in outline.windows(2) {
+                let (ax, ay) = at(pair[0].0, pair[0].1);
+                let (bx, by) = at(pair[1].0, pair[1].1);
+                c.line(ax, ay, bx, by, sw, color);
+            }
+            let (px, py) = at(3.5, 1.5);
+            c.line(px, py - t.m.dp(4.0), px, py + t.m.dp(4.0), sw, color);
+            c.line(px - t.m.dp(4.0), py, px + t.m.dp(4.0), py, sw, color);
+        }
+        Glyph::Sliders => {
+            for (y, knob) in [(-4.0, -3.0), (4.0, 4.0)] {
+                c.line(at(-9.0, y).0, at(-9.0, y).1, at(9.0, y).0, at(9.0, y).1, sw, color);
+                let (kx, ky) = at(knob, y);
+                c.fill_circle(kx, ky, t.m.dp(2.2), color);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The chip behind that button, as the one behind `<`.
 pub fn button_chip(t: &Theme) -> (Canvas, i32, i32) {
     chip(t, button_disc(t))
+}
+
+/// The centre and radius of tool `i`, left of the terminal button.
+pub fn tool_disc(t: &Theme, i: usize, count: usize) -> (f32, f32, f32) {
+    let (cx, cy, r) = button_disc(t);
+    (cx - (count.saturating_sub(1) - i) as f32 * t.m.dp(56.0), cy, r)
+}
+
+/// The chip behind tool `i`, as the terminal button's.
+pub fn tool_chip(t: &Theme, i: usize, count: usize) -> (Canvas, i32, i32) {
+    chip(t, tool_disc(t, i, count))
 }
 
 /// The button's glyph, in strokes as heavy as the `<`'s.
@@ -1153,6 +1377,7 @@ fn glyph_at(c: &mut Canvas, t: &Theme, glyph: Glyph, dx: f32, dy: f32, color: Rg
             stroke(at(-8.0, 0.0), at(-2.5, 5.5));
             stroke(at(-2.5, 5.5), at(8.0, -5.5));
         }
+        Glyph::Search | Glyph::Plus | Glyph::Sort | Glyph::FolderPlus | Glyph::Sliders => {}
     }
 }
 
@@ -1392,33 +1617,131 @@ pub fn dock_bar(t: &Theme, f: &Fonts, bg: Rgba, labels: &[&str]) -> (Canvas, Vec
 /// for the card shows its end, where the cursor is. Returns where the card
 /// ends, and the cursor.
 pub fn text_field(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, text: &str) -> (f32, Caret) {
-    let at = draw_text_field(c, t, f, t.m.margin, top, text, false);
-    let caret = caret_over(at, |art, dx, dy| {
-        draw_text_field(art, t, f, t.m.margin - dx, top - dy, text, true);
+    let w = t.m.w as f32 - t.m.margin * 2.0;
+    let cursor = text.len();
+    let art = draw_text_field(c, t, f, t.m.margin, w, top, text, false, t.pal.card, false, cursor);
+    let caret = caret_over(art.caret, |art, dx, dy| {
+        draw_text_field(art, t, f, t.m.margin - dx, w, top - dy, text, true, t.pal.card, false, cursor);
     });
     (top + t.m.dp(56.0), caret)
 }
 
+/// A text field in the stock file manager's new-folder dialog: a grey card,
+/// with the name it offers selected while `selected`, so typing replaces it.
+/// `cursor` is the byte where its caret stands; the hits put a tap at a
+/// byte of the name.
+#[allow(clippy::too_many_arguments)]
+pub fn text_field_dialog(
+    c: &mut Canvas,
+    t: &Theme,
+    f: &Fonts,
+    x: f32,
+    w: f32,
+    top: f32,
+    text: &str,
+    selected: bool,
+    cursor: usize,
+) -> (f32, Caret, Vec<(Rect, usize)>) {
+    let art = draw_text_field(c, t, f, x, w, top, text, false, t.pal.search, selected, cursor);
+    let caret = caret_over(art.caret, |art, dx, dy| {
+        draw_text_field(art, t, f, x - dx, w, top - dy, text, true, t.pal.search, selected, cursor);
+    });
+    (top + t.m.dp(56.0), caret, art.hits)
+}
+
+/// What a drawn text field leaves for the page: its caret and the stretches
+/// of its name a tap puts the caret at.
+struct TextFieldArt {
+    caret: Rect,
+    hits: Vec<(Rect, usize)>,
+}
+
 /// Draw the text field's card from `x0`, `top`, with its cursor if
-/// `caret`; returns where the cursor is.
-fn draw_text_field(c: &mut Canvas, t: &Theme, f: &Fonts, x0: f32, top: f32, text: &str, caret: bool) -> Rect {
+/// `caret`; returns where the cursor is and what its text answers.
+#[allow(clippy::too_many_arguments)]
+fn draw_text_field(
+    c: &mut Canvas,
+    t: &Theme,
+    f: &Fonts,
+    x0: f32,
+    w: f32,
+    top: f32,
+    text: &str,
+    caret: bool,
+    fill: Rgba,
+    selected: bool,
+    byte: usize,
+) -> TextFieldArt {
     let m = &t.m;
-    let (w, h) = (m.w as f32 - m.margin * 2.0, m.dp(56.0));
-    c.fill_round_rect(x0, top, w, h, m.card_radius, t.pal.card);
+    let h = m.dp(56.0);
+    c.fill_round_rect(x0, top, w, h, m.card_radius, fill);
     let (x, room) = (x0 + m.inner, w - m.inner * 2.0 - m.dp(4.0));
     let px = m.row_title_px;
-    let mut shown = text;
-    while c.text_width(&f.heading, shown, px) > room {
-        let mut rest = shown.chars();
-        rest.next();
-        shown = rest.as_str();
+    let at_byte = byte.min(text.len());
+    let at_byte = (0..=at_byte).rev().find(|&at| text.is_char_boundary(at)).unwrap_or(0);
+    let (start, shown, caret_x) = visible_text(c, &f.heading, px, room, text, at_byte, m.dp(6.0));
+    let text_w = c.text_width(&f.heading, shown, px);
+    if selected && !shown.is_empty() {
+        c.fill_rect(x - m.dp(2.0), top + h / 2.0 - m.dp(10.0), text_w + m.dp(4.0), m.dp(20.0), t.pal.accent.with_alpha(70));
     }
-    let at = cursor(t, f, x + c.text_width(&f.heading, shown, px), top + h / 2.0, px);
+    let at = cursor(t, f, x + caret_x, top + h / 2.0, px);
     if caret {
         c.fill_round_rect(at.x, at.y, at.w, at.h, m.dp(CARET_RADIUS_DP), t.pal.accent);
     }
     c.text_vc(&f.heading, shown, x, top + h / 2.0, px, t.pal.text, None);
-    at
+    let mut hits = Vec::new();
+    let inner = x;
+    let inner_right = x0 + w - m.inner;
+    hits.push((Rect::new(x0, top, inner - x0, h), start));
+    let mut at_x = 0.0;
+    for (i, ch) in shown.char_indices() {
+        let width = c.text_width(&f.heading, &shown[i..i + ch.len_utf8()], px);
+        if width <= 0.0 {
+            continue;
+        }
+        let mid = at_x + width / 2.0;
+        let index = start + i;
+        hits.push((Rect::new(inner + at_x, top, mid - at_x, h), index));
+        hits.push((Rect::new(inner + mid, top, at_x + width - mid, h), index + ch.len_utf8()));
+        at_x += width;
+    }
+    hits.push((Rect::new(inner + at_x, top, (inner_right - inner - at_x).max(0.0), h), text.len()));
+    if shown.is_empty() {
+        hits.push((Rect::new(x0, top, w, h), start));
+    }
+    TextFieldArt { caret: at, hits }
+}
+
+/// The part of `text` a field of `room` shows with its cursor at `cursor`,
+/// and where that cursor is in it: the end if the text fits, else the
+/// stretch that keeps the cursor in view.
+fn visible_text<'a>(
+    c: &Canvas,
+    face: &Face,
+    px: f32,
+    room: f32,
+    text: &'a str,
+    cursor: usize,
+    pad: f32,
+) -> (usize, &'a str, f32) {
+    if c.text_width(face, text, px) <= room {
+        return (0, text, c.text_width(face, &text[..cursor], px));
+    }
+    let mut start = cursor;
+    let mut width = 0.0;
+    for (i, ch) in text[..cursor].char_indices().rev() {
+        let char_width = c.text_width(face, &text[i..i + ch.len_utf8()], px);
+        if width + char_width > room - pad {
+            break;
+        }
+        width += char_width;
+        start = i;
+    }
+    let mut end = text.len();
+    while end > start && c.text_width(face, &text[start..end], px) > room {
+        end = text[start..end].char_indices().next_back().map_or(start, |(i, _)| start + i);
+    }
+    (start, &text[start..end], c.text_width(face, &text[start..cursor], px))
 }
 
 /// A full-width button in the accent colour (capped at 420 dp and centred on
@@ -2097,10 +2420,10 @@ pub fn pattern_lock(c: &mut Canvas, t: &Theme, cx: f32, cy: f32, span: f32, path
 }
 
 /// The round keys a screen lock's code is typed on.
-const PAD_KEY_DP: f32 = 76.0;
+const PAD_KEY_DP: f32 = 72.0;
 /// How far in from a round key's sides, in dp, the word on it stays.
 const PAD_WORD_INSET_DP: f32 = 6.0;
-const PAD_GAP_X_DP: f32 = 30.0;
+const PAD_GAP_X_DP: f32 = 26.0;
 const PAD_GAP_Y_DP: f32 = 18.0;
 const PAD_TOP_DP: f32 = 10.0;
 /// Room under the last row for the gesture area of the screen's edge.
@@ -2150,8 +2473,8 @@ pub fn keypad(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, pressed: 
             _ if bare => t.pal.bg,
             _ => t.pal.card,
         };
-        let fill = if pressed == Some(cap) { mix(base, t.pal.text, 0.16) } else { base };
-        if !bare || cap == Cap::Enter {
+        let fill = if pressed == Some(cap) { mix(base, t.pal.text, 0.24) } else { base };
+        if !bare || cap == Cap::Enter || pressed == Some(cap) {
             c.fill_circle(cx, cy, r.w / 2.0, fill);
         }
         match cap {
@@ -2845,6 +3168,8 @@ pub enum Cap {
     Enter,
     /// Show another layer.
     Show(Layer),
+    /// Tuck the keyboard away.
+    Hide,
 }
 
 /// The keys between the side keys of each row, per layer. Together the
@@ -2865,11 +3190,22 @@ const KEY_GAP_X_DP: f32 = 5.5;
 const KEY_WORD_INSET_DP: f32 = 8.0;
 const KEY_GAP_Y_DP: f32 = 11.0;
 const KEYBOARD_PAD_X_DP: f32 = 3.5;
+/// How wide the keys reach on a panel wider than a phone's, centred, so a
+/// tablet's keyboard does not stretch a key across a hand.
+const KEYBOARD_MAX_DP: f32 = 760.0;
 const KEYBOARD_TOP_DP: f32 = 9.0;
+/// The strip added above the keys for the key that folds the keyboard away.
+const KEYBOARD_HIDE_DP: f32 = 34.0;
+const KEYBOARD_HIDE_KEY_W_DP: f32 = 52.0;
 /// Room under the last row for the gesture area of the screen's edge.
 const KEYBOARD_BOTTOM_DP: f32 = 26.0;
 
 /// How tall the keyboard is on this theme's screen.
+/// How far a keyboard that folds away slides down to leave the screen.
+pub fn keyboard_hidden(t: &Theme) -> f32 {
+    keyboard_height(t) + t.m.dp(KEYBOARD_HIDE_DP)
+}
+
 pub fn keyboard_height(t: &Theme) -> f32 {
     let m = &t.m;
     m.dp(KEYBOARD_TOP_DP + 4.0 * KEY_H_DP + 3.0 * KEY_GAP_Y_DP + KEYBOARD_BOTTOM_DP)
@@ -2881,34 +3217,37 @@ pub fn keyboard_height(t: &Theme) -> f32 {
 /// key answers a touch, the gaps between keys shared out among their
 /// neighbours.
 #[allow(clippy::too_many_arguments)]
-pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: Layer, pressed: Option<Cap>, enter: &str) -> Vec<(Rect, Cap)> {
+pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: Layer, pressed: Option<Cap>, enter: &str, hide: bool) -> Vec<(Rect, Cap)> {
     let m = &t.m;
-    let w = m.w as f32;
-    let kb_w = w.min(m.dp(680.0));
-    let kb_x = (w - kb_w) / 2.0;
+    let screen_w = m.w as f32;
+    let w = screen_w.min(m.dp(KEYBOARD_MAX_DP));
+    let x0 = (screen_w - w) / 2.0;
     let (panel, key, side, ink, shadow) = if t.dark {
         (Rgba::rgb(18, 18, 18), Rgba::rgb(58, 58, 58), Rgba::rgb(38, 38, 38), Rgba::rgb(237, 237, 237), Rgba::rgb(0, 0, 0))
     } else {
         (Rgba::rgb(224, 226, 231), Rgba::rgb(255, 255, 255), Rgba::rgb(193, 198, 207), Rgba::rgb(0, 0, 0), Rgba::rgb(138, 141, 147))
     };
-    c.fill_rect(0.0, top, w, keyboard_height(t), panel);
+    // A keyboard that folds away carries a narrow strip above its keys,
+    // with the key that folds it at the right.
+    let strip = if hide { m.dp(KEYBOARD_HIDE_DP) } else { 0.0 };
+    c.fill_rect(0.0, top - strip, screen_w, keyboard_height(t) + strip, panel);
     let (pad, gx, gy, kh) = (m.dp(KEYBOARD_PAD_X_DP), m.dp(KEY_GAP_X_DP), m.dp(KEY_GAP_Y_DP), m.dp(KEY_H_DP));
-    let kw = (kb_w - pad * 2.0 - gx * 9.0) / 10.0;
+    let kw = (w - pad * 2.0 - gx * 9.0) / 10.0;
     let side_w = kw * 1.35;
     let row_top = |r: usize| top + m.dp(KEYBOARD_TOP_DP) + r as f32 * (kh + gy);
     let mut keys: Vec<(Rect, Cap)> = Vec::new();
     let [first, second, third] = rows(layer);
     // Rows of plain keys are centred: the letters' second row sits half a
     // key in, as on any phone keyboard.
-    let centred = |n: usize, width: f32| kb_x + (kb_w - (n as f32 * width + (n as f32 - 1.0) * gx)) / 2.0;
+    let centred = |n: usize, width: f32| x0 + (w - (n as f32 * width + (n as f32 - 1.0) * gx)) / 2.0;
     for (r, row) in [first, second].iter().enumerate() {
         let n = row.chars().count();
-        let x0 = centred(n, kw);
+        let row_x = centred(n, kw);
         for (k, ch) in row.chars().enumerate() {
-            keys.push((Rect::new(x0 + k as f32 * (kw + gx), row_top(r), kw, kh), Cap::Char(ch)));
+            keys.push((Rect::new(row_x + k as f32 * (kw + gx), row_top(r), kw, kh), Cap::Char(ch)));
         }
     }
-    let (left, right) = (kb_x + pad, kb_x + kb_w - pad - side_w);
+    let (left, right) = (x0 + pad, x0 + w - pad - side_w);
     let shift = match layer {
         Layer::Letters | Layer::Shifted => Cap::Shift,
         Layer::Digits => Cap::Show(Layer::Symbols),
@@ -2918,9 +3257,9 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
     let n = third.chars().count();
     let room = right - gx * 2.0 - (left + side_w + gx * 2.0);
     let mid_w = ((room - (n as f32 - 1.0) * gx) / n as f32).min(kw * 1.4);
-    let x0 = centred(n, mid_w);
+    let row_x = centred(n, mid_w);
     for (k, ch) in third.chars().enumerate() {
-        keys.push((Rect::new(x0 + k as f32 * (mid_w + gx), row_top(2), mid_w, kh), Cap::Char(ch)));
+        keys.push((Rect::new(row_x + k as f32 * (mid_w + gx), row_top(2), mid_w, kh), Cap::Char(ch)));
     }
     keys.push((Rect::new(right, row_top(2), side_w, kh), Cap::Backspace));
     let switch = match layer {
@@ -2932,12 +3271,17 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
     let inset = m.dp(KEY_WORD_INSET_DP);
     let enter_w = (c.text_width(&f.heading, enter, m.sub_px) + inset * 2.0).clamp(kw * 2.2, kw * 3.6);
     let space_x = left + side_w + gx + kw + gx;
-    let space_w = kb_x + kb_w - pad - enter_w - gx - kw - gx - space_x;
+    let space_w = x0 + w - pad - enter_w - gx - kw - gx - space_x;
     keys.push((Rect::new(left, row_top(3), side_w, kh), switch));
     keys.push((Rect::new(left + side_w + gx, row_top(3), kw, kh), Cap::Char(',')));
     keys.push((Rect::new(space_x, row_top(3), space_w, kh), Cap::Space));
     keys.push((Rect::new(space_x + space_w + gx, row_top(3), kw, kh), Cap::Char('.')));
-    keys.push((Rect::new(kb_x + kb_w - pad - enter_w, row_top(3), enter_w, kh), Cap::Enter));
+    keys.push((Rect::new(x0 + w - pad - enter_w, row_top(3), enter_w, kh), Cap::Enter));
+    if hide {
+        let key_w = m.dp(KEYBOARD_HIDE_KEY_W_DP);
+        let key_h = strip - m.dp(8.0);
+        keys.push((Rect::new(x0 + w - pad - key_w, top - strip + m.dp(4.0), key_w, key_h), Cap::Hide));
+    }
 
     let radius = m.dp(KEY_RADIUS_DP);
     let glyph_px = m.dp(21.0);
@@ -2949,7 +3293,7 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
             _ if plain => key,
             _ => side,
         };
-        let fill = if pressed == Some(cap) { mix(base, ink, 0.16) } else { base };
+        let fill = if pressed == Some(cap) { mix(base, ink, 0.24) } else { base };
         if !t.dark {
             c.fill_round_rect(r.x, r.y + m.dp(1.0), r.w, r.h, radius, shadow.with_alpha(110));
         }
@@ -2987,6 +3331,12 @@ pub fn keyboard(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, top: f32, layer: 
                         c.line(a.0, a.1, b.0, b.1, m.dp(1.6), ink);
                     }
                 }
+            }
+            Cap::Hide => {
+                // A chevron pointing down, as a keyboard folding away.
+                let s = m.dp(8.5);
+                c.line(cx - s, cy - s * 0.5, cx, cy + s * 0.6, m.dp(1.8), ink);
+                c.line(cx, cy + s * 0.6, cx + s, cy - s * 0.5, m.dp(1.8), ink);
             }
             Cap::Backspace => {
                 // A key cap pointing left, with a cross in it.
@@ -3485,21 +3835,21 @@ mod tests {
         let enter = |keys: &[(Rect, Cap)]| keys.iter().find(|(_, cap)| *cap == Cap::Enter).unwrap().0;
         let space = |keys: &[(Rect, Cap)]| keys.iter().find(|(_, cap)| *cap == Cap::Space).unwrap().0;
         let top = 2608.0 - keyboard_height(&t);
-        let plain = keyboard(&mut c, &t, &f, Lang::En, top, Layer::Letters, None, "Join");
-        let wide = keyboard(&mut c, &t, &f, Lang::Ru, top, Layer::Letters, None, "Расшифровка");
+        let plain = keyboard(&mut c, &t, &f, Lang::En, top, Layer::Letters, None, "Join", false);
+        let wide = keyboard(&mut c, &t, &f, Lang::Ru, top, Layer::Letters, None, "Расшифровка", false);
         assert!(enter(&wide).w > enter(&plain).w && space(&wide).w < space(&plain).w);
         assert_eq!(enter(&wide).x + enter(&wide).w, enter(&plain).x + enter(&plain).w, "from the same right end");
         assert!(space(&wide).w > enter(&wide).w, "and the space bar stays the widest key");
         // A message too long for a line of the screen takes more.
         let dark = |c: &Canvas| ink_box(c, Rect::new(0.0, 2000.0, 1200.0, 608.0), |p| p[0] < 80);
         let mut c = Canvas::filled(1200, 2608, t.pal.bg);
-        toast(&mut c, &t, &f, "Saved");
+        toast(&mut c, &t, &f, "Saved", 1.0, 0.0);
         let one = dark(&c);
         let mut c = Canvas::filled(1200, 2608, t.pal.bg);
-        toast(&mut c, &t, &f, "Снимок экрана сохранён во внутренней памяти телефона, в папке Pictures/Screenshots");
+        toast(&mut c, &t, &f, "Снимок экрана сохранён во внутренней памяти телефона, в папке Pictures/Screenshots", 1.0, 0.0);
         let two = dark(&c);
         assert!(two.0 >= t.m.margin && two.2 <= 1200.0 - t.m.margin, "between the screen's margins: {two:?}");
-        assert!(two.3 - two.1 > one.3 - one.1 && two.1 == one.1, "taller, from the same top: {one:?} {two:?}");
+        assert!(two.3 - two.1 > one.3 - one.1 && two.1 < one.1, "taller, and starting higher: {one:?} {two:?}");
     }
 
     #[test]
@@ -3514,7 +3864,7 @@ mod tests {
             let enters =
                 [texts::page::DECRYPT, texts::wlan::CONNECT, texts::common::DONE, texts::search::SEARCH, texts::keyboard::ENTER, texts::keyboard::NEW_LINE];
             for enter in enters {
-                keyboard(&mut c, &t, &f, l, 1000.0, Layer::Letters, None, l.pick(enter));
+                keyboard(&mut c, &t, &f, l, 1000.0, Layer::Letters, None, l.pick(enter), false);
             }
             keypad(&mut c, &t, &f, l, 1000.0, None);
             let slides: Vec<&str> = file["confirm"].as_table().unwrap().values().map(|text| text.as_str().unwrap()).collect();

@@ -125,18 +125,34 @@ not been verified.
 | 🚧 Xiaomi 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM (Android 16) |
 | 🚧 Xiaomi 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM (Android 16) |
 | 🚧 Xiaomi 15 | `dada` | OS4.0.4.0.XOCCNXM (Android 17) |
-| 🚧 Xiaomi 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM (Android 16) |
+| 🚧 Xiaomi 15 Pro | `haotian` | OS4.0.4.0.XOBCNXM (Android 17) |
+| 🚧 Xiaomi 15 Ultra | `xuanyuan` | OS4.0.4.0.XOACNXM (Android 17) |
 | 🚧 Xiaomi 17 | `pudding` | OS4.0.4.0.XPCCNXM (Android 17) |
 | 🚧 Xiaomi 17 Pro | `pandora` | OS4.0.4.0.XBLCNXM (Android 17) |
 | 🚧 Xiaomi 17 Pro Max | `popsicle` | OS4.0.4.0.XPBCNXM (Android 17) |
-| 🚧 Xiaomi 17 Max | `byron` | OS3.0.310.0.WAFCNXM (Android 16) |
+| 🚧 Xiaomi 17 Max | `byron` | OS4.0.4.0.XAFCNXM (Android 17) |
 | 🚧 REDMI K80 | `zorn` | OS3.0.309.0.WOKCNXM (Android 16) |
-| 🚧 REDMI K80 Pro | `miro` | OS3.0.305.0.WOMCNXM (Android 16) |
-| 🚧 REDMI K90 | `annibale` | OS3.0.307.0.WPKCNXM (Android 16) |
+| 🚧 REDMI K80 Pro | `miro` | OS4.0.3.0.XOMCNXM (Android 17) |
+| 🚧 REDMI K90 | `annibale` | OS4.0.6.0.XPKCNXM (Android 17) |
 | 🚧 REDMI K90 Pro Max | `myron` | OS4.0.4.0.XPMCNXM (Android 17) |
-| 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM (Android 16) |
+| 🚧 REDMI K90 Ultra | `warsaw` | OS4.0.8.0.XHPCNXM (Android 17) |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
+| 🚧 Xiaomi 12S Pro | `unicorn` | OS3.0.4.0.VLECNXM (Android 15) |
+| 🚧 REDMI K50 Ultra | `diting` | OS3.0.2.0.VLFCNXM (Android 15) |
+| 🚧 REDMI K60 | `mondrian` | OS3.0.8.0.VMNCNXM (Android 15) |
+| 🚧 REDMI K70 | `vermeer` | OS3.0.307.0.WNKCNXM (Android 16) |
+| 🚧 REDMI K70 Pro | `manet` | OS3.0.307.0.WNMCNXM (Android 16) |
+| 🚧 REDMI Turbo 4 Pro | `onyx` | OS4.0.4.0.XOLCNXM (Android 17) |
+| 🚧 Xiaomi Pad 6S Pro 12.4 | `sheng` | OS3.0.303.0.WNXCNXM (Android 16) |
+| 🚧 Xiaomi Pad 7 Pro | `muyu` | OS4.0.3.0.XOYCNXM (Android 17) |
+| 🚧 Xiaomi Pad 8 Pro | `piano` | OS4.0.6.0.XPYCNXM (Android 17) |
+| 🚧 Xiaomi MIX Flip 2 | `bixi` | OS4.0.0.11.XOHCNXM (Android 17) |
+| 🚧 Xiaomi MIX Flip | `ruyi` | OS3.0.305.0.WNIMIXM (Android 16) |
+
+`bixi` and `ruyi` are foldables. Their configurations mark the outer panel with
+`[display] cover_display = true`; the pages move to the cover when the phone is
+shut and back to the inner panel when it opens.
 
 ## Installing Skyward
 

@@ -31,12 +31,27 @@ pub(super) fn sidebar_section(screen: Screen, restore_job: bool) -> Option<Scree
         | Screen::Filesystems
         | Screen::Filesystem
         | Screen::PartWork
+        | Screen::ChooseKo(_)
+        | Screen::FileSearch
+        | Screen::FileSort
+        | Screen::Avb
+        | Screen::Root
+        | Screen::KernelSu
+        | Screen::KernelSuKmi
+        | Screen::KernelSuModule
+        | Screen::Magisk
+        | Screen::Modules
+        | Screen::ModuleInfo
+        | Screen::Output
+        | Screen::Places
         | Screen::Logs => Some(Screen::Advanced),
         Screen::Settings
         | Screen::ScreenOff
         | Screen::Language
         | Screen::TimeZone
         | Screen::TimeZones(_)
+        | Screen::TimeFormat
+        | Screen::AodDate
         | Screen::SkywardUpdate => Some(Screen::Settings),
         Screen::Reboot => Some(Screen::Reboot),
         Screen::Home | Screen::Search | Screen::Fastboot | Screen::CantStart | Screen::Unhandled => None,
@@ -75,7 +90,6 @@ pub(super) struct Split {
     pub(super) drag: SidebarDrag,
     pub(super) tracker: Tracker,
     pub(super) touch_sidebar: bool,
-    pub(super) charge_dither: Option<glow::Dither>,
     pub(super) turn: Option<Turn>,
     pub(super) behind: Option<Canvas>,
 }
@@ -110,7 +124,6 @@ impl Split {
             drag: SidebarDrag::Idle,
             tracker: Tracker::default(),
             touch_sidebar: false,
-            charge_dither: None,
             turn: None,
             behind: None,
         }

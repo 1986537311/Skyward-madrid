@@ -5,9 +5,33 @@ use super::*;
 
 impl App {
     pub fn touch(&mut self, mut ev: Touch, f: &Fonts, now: u64) -> Vec<Effect> {
-        // A finger on the dark panel lights nothing, as on the phone's own
-        // system, where the power key lights it.
+        // A finger on the dark panel brings up the always-on screen; two
+        // taps close together in space and time light the panel itself, as
+        // on the phone's own system. Either can be turned off in the
+        // settings.
         if !self.display_on {
+            match ev {
+                Touch::Down(x, y) => self.dark_touch = Some((Tap { x, y }, now)),
+                Touch::Move(x, y) => {
+                    let moved = self.dark_touch.is_some_and(|(start, at)| {
+                        let slop = Tap::SLOP * self.w as f32;
+                        now.saturating_sub(at) > Tap::MAX_MS || (x - start.x).abs() > slop || (y - start.y).abs() > slop
+                    });
+                    if moved {
+                        self.dark_touch = None;
+                        self.last_tap = None;
+                    }
+                }
+                Touch::Up => {
+                    if let Some((tap, at)) = self.dark_touch.take() {
+                        if now.saturating_sub(at) <= Tap::MAX_MS {
+                            self.dark_tap(now, tap.x, tap.y);
+                        } else {
+                            self.last_tap = None;
+                        }
+                    }
+                }
+            }
             return Vec::new();
         }
         // A finger on the charging screen sends it away for the page, and
@@ -84,6 +108,20 @@ impl App {
                 } else {
                     None
                 };
+                // A dialog is above everything and takes every touch: what
+                // lies under it neither scrolls nor answers.
+                if self.state.new_folder {
+                    let action = self
+                        .frame
+                        .as_ref()
+                        .and_then(|fr| fr.dialog.as_ref())
+                        .and_then(|d| d.hits.iter().find(|h| h.rect.contains(x, y)).map(|h| h.action));
+                    if self.state.vibrate && matches!(action, Some(Action::Type(_))) {
+                        fx.push(Effect::Haptic);
+                    }
+                    self.drag = Drag::Modal { action };
+                    return fx;
+                }
                 // The first page has nothing to go back to: its edges are
                 // like the rest of it.
                 let at_edge = side.filter(|_| self.can_edge_back());
@@ -117,10 +155,18 @@ impl App {
                 let dock = self.frame.as_ref().and_then(|fr| fr.dock.as_ref()).map(|d| (d, self.h as f32 - d.canvas.h as f32));
                 let on_dock = dock.filter(|&(_, top)| y >= top);
                 let button = self.frame.as_ref().and_then(|fr| fr.button).map(|(_, a)| (a, widgets::button_rect(&t)));
+                let tool = self.frame.as_ref().and_then(|fr| {
+                    fr.tools.iter().enumerate().find_map(|(i, (_, action))| {
+                        let r = widgets::tool_rect(&t, i, fr.tools.len());
+                        r.contains(x, y).then_some((*action, r))
+                    })
+                });
                 let hit = if self.frame.as_ref().is_some_and(|fr| fr.back) && back.contains(x, y) {
                     Some((Action::Back, back))
                 } else if let Some(button) = button.filter(|(_, r)| r.contains(x, y)) {
                     Some(button)
+                } else if let Some(tool) = tool {
+                    Some(tool)
                 } else if let Some((d, top)) = on_dock {
                     d.hits.iter().find(|h| h.rect.contains(x, y - top)).map(|h| (h.action, Rect { y: h.rect.y + top, ..h.rect }))
                 } else if let Some((p, top)) = on_strip {
@@ -135,6 +181,16 @@ impl App {
                         .map(|h| (h.action, h.rect))
                 };
                 let action = hit.map(|h| h.0);
+                // A control that itself sits against the edge is pressed, not
+                // swiped from: the on-screen keyboard's leftmost key starts a
+                // few dp in, and a finger on it that drifts sideways was being
+                // turned into a swipe back and lost.
+                let at_edge = at_edge.filter(|_| hit.is_none_or(|(_, r)| r.x > m.dp(4.0)));
+                // A tap of the motor under each key of the on-screen
+                // keyboard or keypad, as the stock ones give.
+                if self.state.vibrate && matches!(action, Some(Action::Type(_))) {
+                    fx.push(Effect::Haptic);
+                }
                 // A row of the page darkens behind its words a moment after
                 // the finger lands on it, if the finger stays.
                 let row = hit
@@ -153,6 +209,11 @@ impl App {
                     Some((Action::Pattern, _)) => {
                         self.state.pattern.clear();
                         self.trace(&t, x, y + scroll);
+                        // Each dot joined taps the motor, as the system's
+                        // own pattern lock does.
+                        if self.state.vibrate && !self.state.pattern.is_empty() {
+                            fx.push(Effect::Haptic);
+                        }
                         Drag::Pattern
                     }
                     _ => {
@@ -220,13 +281,18 @@ impl App {
                     self.drag = Drag::Confirm { which, track, grab };
                 }
                 Drag::Pattern => {
+                    let joined = self.state.pattern.len();
                     self.trace(&t, x, y + scroll);
+                    if self.state.vibrate && self.state.pattern.len() > joined {
+                        fx.push(Effect::Haptic);
+                    }
                     self.drag = Drag::Pattern;
                 }
                 Drag::History { last, carry, pitch } => {
                     self.tracker.add(now, y);
                     self.drag = self.scroll_history(last, y, carry, pitch);
                 }
+                Drag::Modal { action } => self.drag = Drag::Modal { action },
                 Drag::Waking => self.drag = Drag::Waking,
                 Drag::Held => self.drag = Drag::Held,
                 Drag::Idle => {}
@@ -288,6 +354,7 @@ impl App {
                     }
                 }
                 Drag::Pattern => fx.extend(self.drawn(now)),
+                Drag::Modal { action: Some(a) } => fx.extend(self.act(a, now)),
                 // Let go, the strength slider taps the motor as strongly as
                 // it was left at.
                 Drag::Slider(Slider::Vibration, _) if self.state.vibrate => fx.push(Effect::Haptic),
@@ -301,6 +368,7 @@ impl App {
         // the page, shows held down while the finger rests on it.
         let held = match self.drag {
             Drag::Press { action: Some(a @ (Action::Type(_) | Action::PickSecurity(_))), .. } => Some(a),
+            Drag::Modal { action: Some(a @ Action::Type(_)) } => Some(a),
             _ => None,
         };
         if held != self.state.held {
@@ -335,6 +403,42 @@ impl App {
         if scroll::let_row_go(&mut self.row_press, &mut self.row_art, now) {
             self.dirty = true;
         }
+    }
+
+    /// A completed tap on the dark panel or the always-on screen: the second
+    /// of two taps that land near each other, soon enough, lights the panel,
+    /// as the phone's own double tap does. The first brings up the always-on
+    /// screen, where that is wanted, and starts the count.
+    fn dark_tap(&mut self, now: u64, x: f32, y: f32) {
+        let tap = Tap { x, y };
+        let doubled =
+            self.last_tap.filter(|(first, at)| now.saturating_sub(*at) <= Tap::WINDOW_MS && first.doubles(&tap, self.w as f32));
+        match doubled {
+            Some(_) => {
+                self.last_tap = None;
+                if self.state.wake_tap {
+                    self.wake(now);
+                }
+            }
+            None => {
+                self.last_tap = Some((tap, now));
+                if self.aod.is_none() && self.state.aod_tap {
+                    self.aod = Some(now);
+                    self.dirty = true;
+                }
+            }
+        }
+    }
+
+    /// The touch controller reported its own double tap: it lights a dark
+    /// panel when the setting allows, and never acts like the power key on
+    /// a panel already lit.
+    pub fn gesture_wake(&mut self, now: u64) -> Vec<Effect> {
+        if self.state.wake_tap && !self.display_on {
+            self.wake(now);
+            self.drag = Drag::Waking;
+        }
+        Vec::new()
     }
 
     /// No touchscreen answers: the keys work the pages, their light shown
@@ -619,18 +723,18 @@ mod tests {
         let (bx, by) = widgets::back_rect(&t).centre();
         let around = Rect::new(cx - r, cy - r, r * 2.0, r * 2.0);
         app.compose(&mut c, &f, &i, "12:00", 5000);
-        assert_eq!(grey_at(&c, cx + r * 0.6, cy), t.pal.bg.r);
+        assert_eq!(grey_at(&c, cx + r * 0.6, cy), 248, "the chip stays behind the `<` at the top of a page");
         assert_eq!(darkest(&c, around), 0);
         app.touch(Touch::Down(bx, by), &f, 6000);
         app.compose(&mut c, &f, &i, "12:00", 6000);
-        let disc = over(t.pal.button_press, t.pal.bg).r;
+        let disc = over(t.pal.button_press, Rgba::rgb(248, 248, 248)).r;
         assert_eq!(grey_at(&c, cx + r * 0.6, cy), disc, "darker at once");
         let arrow = darkest(&c, around);
         assert!(arrow.abs_diff(85) <= 2, "the stock `<` held down is 85, not {arrow}");
         // A finger moving off lets it go.
         app.touch(Touch::Move(bx, by + t.m.dp(40.0)), &f, 6050);
         app.compose(&mut c, &f, &i, "12:00", 6050);
-        assert_eq!(grey_at(&c, cx + r * 0.6, cy), t.pal.bg.r);
+        assert_eq!(grey_at(&c, cx + r * 0.6, cy), 248, "the chip comes back when the finger leaves");
         app.touch(Touch::Up, &f, 6100);
         assert_eq!(app.screen(), Screen::Mount);
 

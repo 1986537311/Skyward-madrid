@@ -76,6 +76,21 @@ const FORMS: [(&str, PluralCategory); 6] = [
 ];
 
 fn main() {
+    // The build's own facts, for the About page: when it was made, and by
+    // whom.
+    let by = env::var("USER").or_else(|_| env::var("LOGNAME")).unwrap_or_else(|_| "unknown".to_string());
+    let time = std::process::Command::new("date")
+        .arg("+%Y-%m-%d %H:%M")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+    println!("cargo:rustc-env=SKYWARD_BUILD_BY={by}");
+    println!("cargo:rustc-env=SKYWARD_BUILD_TIME={time}");
+
     let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("locales");
     println!("cargo:rerun-if-changed={}", folder.display());
     let known: BTreeSet<String> = LANGUAGES.iter().map(|l| format!("{}.toml", l.tag)).collect();

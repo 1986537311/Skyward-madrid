@@ -5,7 +5,7 @@
 //! a time zone by its name in the tz database, a part or a place by its
 //! name, so a later version that lists them otherwise reads them the same.
 
-use crate::app::{Place, State, SystemZone, SCREEN_OFF, TIME_ZONES};
+use crate::app::{AutoRoot, Place, State, SystemZone, AOD_DATES, SCREEN_OFF, TIME_ZONES};
 use crate::Lang;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -50,11 +50,28 @@ pub struct Settings {
     /// name in the tz database, for a start before the data partition
     /// opens.
     pub system_time_zone: Option<String>,
+    /// The clock is told in twelve hours rather than twenty-four.
+    pub hour12: bool,
+    /// The date the charging screen shows, by its name in [`AOD_DATES`].
+    pub aod_date: String,
+    /// A touch on the dark panel brings up the always-on screen.
+    pub aod_tap: bool,
+    /// Two touches in quick succession light the panel.
+    pub wake_tap: bool,
     pub vibrate: bool,
     /// The vibration slider's place, from 0 at its left end to 1.
     pub vibration: f32,
     /// A computer connected over USB is offered internal storage.
     pub file_transfer: bool,
+    /// The owner's shared storage is served over the WLAN, read-only.
+    pub file_serve: bool,
+    /// An update applied from the install page is merged there and then.
+    pub merge_after: bool,
+    /// The root manager that patches the new slot after an update, by its
+    /// name; none while nothing is to be patched.
+    pub auto_root: String,
+    /// Fetch the latest KernelSU release for the next install.
+    pub kernel_su_online: bool,
     pub install: Install,
     pub backup: Backup,
     pub logs: Logs,
@@ -131,9 +148,17 @@ impl Settings {
             follow_system_time_zone: state.follow_system_zone,
             time_zone: TIME_ZONES[state.time_zone].tz.to_string(),
             system_time_zone: state.system_zone.as_ref().map(|zone| zone.name.clone()),
+            hour12: state.hour12,
+            aod_date: AOD_DATES[state.aod_date].to_string(),
+            aod_tap: state.aod_tap,
+            wake_tap: state.wake_tap,
             vibrate: state.vibrate,
             vibration: state.vibration,
             file_transfer: state.file_transfer,
+            file_serve: state.file_serve,
+            merge_after: state.merge_after,
+            auto_root: state.auto_root.name().to_string(),
+            kernel_su_online: state.kernel_su_online,
             install: Install { check_signature: state.check_signature, keep_recovery: state.keep_recovery },
             backup: Backup {
                 parts: names(&state.backup, &PARTS),
@@ -181,6 +206,12 @@ impl Settings {
         if (0.0..=1.0).contains(&self.brightness) {
             state.brightness = self.brightness;
         }
+        state.hour12 = self.hour12;
+        if let Some(k) = AOD_DATES.iter().position(|n| *n == self.aod_date) {
+            state.aod_date = k;
+        }
+        state.aod_tap = self.aod_tap;
+        state.wake_tap = self.wake_tap;
         if let Some(at) = SCREEN_OFF.iter().position(|off| off.map_or(0, |ms| ms / 1000) == self.screen_off) {
             state.screen_off = at;
         }
@@ -196,6 +227,12 @@ impl Settings {
             state.vibration = self.vibration;
         }
         state.file_transfer = self.file_transfer;
+        state.file_serve = self.file_serve;
+        state.merge_after = self.merge_after;
+        if let Some(root) = AutoRoot::named(&self.auto_root) {
+            state.auto_root = root;
+        }
+        state.kernel_su_online = self.kernel_su_online;
         state.check_signature = self.install.check_signature;
         state.keep_recovery = self.install.keep_recovery;
         state.backup = picked(&self.backup.parts, &PARTS);
@@ -237,7 +274,7 @@ impl Kept {
     /// The settings the file held, if it held any.
     pub fn settings(&self) -> Option<&Settings> {
         match self {
-            Kept::Settings(settings) => Some(settings),
+            Kept::Settings(settings) => Some(settings.as_ref()),
             Kept::Nothing | Kept::Unreadable => None,
         }
     }
@@ -330,6 +367,8 @@ mod tests {
             file_transfer: false,
             check_signature: true,
             keep_recovery: false,
+            auto_root: AutoRoot::KernelSu,
+            kernel_su_online: true,
             backup: [false, true, true, true, false],
             backup_to: Place::UsbDrive,
             compress: true,
@@ -345,6 +384,8 @@ mod tests {
         assert_eq!((back.lang, back.screen_off, back.time_zone), (Lang::En, 6, zone("America/New_York")));
         assert!(!back.follow_system_zone);
         assert_eq!(back.system_zone, state.system_zone, "a zone of the system's that the pages do not list");
+        assert_eq!(back.auto_root, AutoRoot::KernelSu, "the chosen root patches the new slot after an install");
+        assert!(back.kernel_su_online, "the next KernelSU install asks for the latest release");
     }
 
     #[test]
@@ -359,6 +400,7 @@ mod tests {
         assert_eq!(json["system_time_zone"], "Europe/Rome", "by the name the system gives it");
         assert_eq!(json["backup"]["parts"], serde_json::json!(["boot", "modem"]));
         assert_eq!(json["logs"]["to"], "temporary");
+        assert_eq!(json["auto_root"], "none");
         assert_eq!(json["spoken"], "zh-Hans");
         assert!(json.get("language").is_none(), "no language is chosen until one is");
         let never = Settings::of(&State { screen_off: SCREEN_OFF.len() - 1, ..State::default() });

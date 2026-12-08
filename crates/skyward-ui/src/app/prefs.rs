@@ -18,6 +18,11 @@ pub enum Switch {
     Vibrate,
     /// Offer internal storage to a computer over USB.
     FileTransfer,
+    /// Serve the owner's shared storage over the WLAN, read-only.
+    FileServe,
+    /// Merge an update right after the install, rather than after the
+    /// system's first start.
+    MergeAfter,
     /// Compress a backup.
     Compress,
     /// Read a backup back once it is written.
@@ -31,8 +36,47 @@ pub enum Switch {
     Wlan,
     /// Show the password typed rather than a dot for each character.
     ShowPassword,
+    /// A touch on the dark panel brings up the always-on screen.
+    AodTap,
+    /// Two touches in quick succession light the panel.
+    WakeTap,
+    /// Write dm-verity on the AVB page.
+    AvbVerity,
+    /// Write the bootloader's verification on the AVB page.
+    AvbVerification,
     /// Keep the time zone the installed system is set to.
     SystemTimeZone,
+    /// Fetch the latest KernelSU release for the next install.
+    KernelSuOnline,
+}
+
+/// Which root manager patches the new slot after an install. Only one may
+/// be installed, so only one may be chosen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AutoRoot {
+    #[default]
+    None,
+    KernelSu,
+    Magisk,
+}
+
+impl AutoRoot {
+    pub fn name(self) -> &'static str {
+        match self {
+            AutoRoot::None => "none",
+            AutoRoot::KernelSu => "kernelsu",
+            AutoRoot::Magisk => "magisk",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<AutoRoot> {
+        match name {
+            "none" => Some(AutoRoot::None),
+            "kernelsu" => Some(AutoRoot::KernelSu),
+            "magisk" => Some(AutoRoot::Magisk),
+            _ => None,
+        }
+    }
 }
 
 /// How long the screen stays on with nothing touched, in milliseconds, in
