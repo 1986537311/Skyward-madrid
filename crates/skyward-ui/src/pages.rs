@@ -596,6 +596,15 @@ pub fn specs(cx: &Ctx) -> Frame {
     if let Some(free) = i.data_free {
         boot.push((l.pick(texts::specs::STORAGE_FREE), fmt::bytes(free)));
     }
+    // What root the boot images carry, read off the images themselves rather
+    // than off the data partition, so the row says the same whether or not
+    // the partition is open.
+    let root = match (&i.root.solution, &i.root.partition) {
+        (Some(solution), Some(partition)) => format!("{solution} / {partition}"),
+        (Some(solution), None) => solution.clone(),
+        _ => l.pick(texts::specs::NOT_INSTALLED).to_string(),
+    };
+    boot.push((l.pick(texts::specs::ROOT), root));
     y = widgets::info_card(&mut c, t, f, y + gap, &boot);
 
     if let Some(b) = &i.battery {

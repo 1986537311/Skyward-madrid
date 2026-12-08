@@ -25,6 +25,24 @@ const SYS_BLOCK: &str = "/sys/class/block";
 /// source the recovery has to do without: where their build properties
 /// cannot be read, the details are as where nothing is mounted, and the
 /// log says why.
+/// What root the phone carries, as the recovery reads it off the boot images
+/// themselves: which solution's entries the ramdisk holds, and the partition
+/// they are patched into. A phone with no root has neither.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Root {
+    /// The solution found, named as its project names it.
+    pub solution: Option<String>,
+    /// `init_boot` or `boot`: where the ramdisk it patches is.
+    pub partition: Option<String>,
+}
+
+impl Root {
+    /// Whether a solution's images were found.
+    pub fn installed(&self) -> bool {
+        self.solution.is_some()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceInfo {
     pub model: String,
@@ -51,6 +69,8 @@ pub struct DeviceInfo {
     /// The bytes free in the data partition, where it is open to count; none
     /// where it is not, as while it is still locked.
     pub data_free: Option<u64>,
+    /// What root the phone's boot images carry.
+    pub root: Root,
     pub battery: Option<Battery>,
     pub slot: Option<Slot>,
     pub snapshot: SnapshotState,
@@ -177,6 +197,7 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         kernel: kernel_release()?,
         storage: storage()?,
         data_free: data_free(),
+        root: root_now(),
         battery,
         slot: skyward_vab::current_slot()?,
         snapshot: skyward_vab::snapshot_state()?,
@@ -195,6 +216,40 @@ fn data_free() -> Option<u64> {
     #[cfg(not(target_os = "android"))]
     {
         None
+    }
+}
+
+/// The names each root solution leaves among the entries of the ramdisk it
+/// patches, in lower case: the entries themselves are named differently from
+/// one version to the next, but every one of them carries these.
+const SOLUTIONS: [(&str, &[&str]); 3] =
+    [("Magisk", &["magisk"]), ("KernelSU", &["kernelsu", "ksud"]), ("APatch", &["apatch", "apd"])];
+
+/// What root the phone's boot images carry: the first solution found, in
+/// init_boot before boot, since a phone of this layout keeps there the
+/// ramdisk a root patches. The ramdisk is compressed, so it is decompressed
+/// first; a partition that cannot be read or unpacked is passed over rather
+/// than taken for a phone without root.
+fn root_now() -> Root {
+    #[cfg(target_os = "android")]
+    {
+        let Ok(Some(slot)) = skyward_vab::current_slot() else { return Root::default() };
+        for partition in ["init_boot", "boot"] {
+            let path = format!("/dev/block/by-name/{partition}{}", slot.suffix());
+            let Ok(image) = skyward_bootimg::BootImage::read(std::path::Path::new(&path)) else { continue };
+            let Ok(ramdisk) = skyward_bootimg::Ramdisk::decode(&image.ramdisk) else { continue };
+            let names: Vec<String> = ramdisk.entries.iter().map(|entry| entry.name.to_ascii_lowercase()).collect();
+            for (solution, needles) in SOLUTIONS {
+                if needles.iter().any(|needle| names.iter().any(|name| name.contains(needle))) {
+                    return Root { solution: Some(solution.to_string()), partition: Some(partition.to_string()) };
+                }
+            }
+        }
+        Root::default()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Root::default()
     }
 }
 
