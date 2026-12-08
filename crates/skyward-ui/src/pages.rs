@@ -469,7 +469,7 @@ pub fn mount(cx: &Ctx) -> Frame {
 }
 
 /// Who made the recovery, as the About page names them under its version.
-const AUTHOR: &str = "© 2026 Kirk Lin";
+const AUTHOR: &str = "© 2026 酷安众泰集团门卫大爷";
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
@@ -591,6 +591,11 @@ pub fn specs(cx: &Ctx) -> Frame {
         boot.push((l.pick(texts::specs::VERIFIED_BOOT), fmt::verified(l, v)));
     }
     boot.push((l.pick(texts::specs::DATA_PARTITION), fmt::data(l, &cx.state.data).to_string()));
+    // The room the data partition has left, once it is open to count; while
+    // it is locked the row is left out rather than reported as nothing.
+    if let Some(free) = i.data_free {
+        boot.push((l.pick(texts::specs::STORAGE_FREE), fmt::bytes(free)));
+    }
     y = widgets::info_card(&mut c, t, f, y + gap, &boot);
 
     if let Some(b) = &i.battery {
@@ -3234,6 +3239,20 @@ pub fn systems(cx: &Ctx) -> Frame {
     };
     out.extend(hits(&shown.rows, &[Action::PickSystem(Who::Installed), second_opens]));
     let mut y = shown.bottom + t.m.dp(12.0);
+    // Where no second system is installed yet, the page says how much room
+    // the data partition has for one, which is the first thing anyone
+    // deciding whether to install one wants to know.
+    if systems.other.is_none() {
+        match systems.free {
+            Some(free) => {
+                let said = texts::systems::free_room(l, fmt::bytes(free));
+                y = widgets::footnote(&mut c, t, f, y, &said);
+            }
+            // The room is in the data partition, which is only there to count
+            // once it is open; until then the page says what comes first.
+            None => y = widgets::footnote(&mut c, t, f, y, l.pick(texts::decrypt::NEEDED)),
+        }
+    }
     if let Some(why) = &s.system_notice {
         y = widgets::info_card(&mut c, t, f, y, &[(l.pick(texts::systems::SECOND_FAILED), why.clone())]);
     }
@@ -3260,7 +3279,14 @@ pub fn systems(cx: &Ctx) -> Frame {
     if let Some(other) = &systems.other {
         y = widgets::section(&mut c, t, f, y, second_role);
         let size = fmt::bytes(other.size);
-        let facts = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::systems::SPACE_USED)).trail(Trail::Text(&size))]);
+        // The room the data partition has left, beside the room the second
+        // system takes, so the page says how much more can be installed.
+        let free = systems.free.map(fmt::bytes);
+        let mut rows = vec![Row::new(l.pick(texts::systems::SPACE_USED)).trail(Trail::Text(&size))];
+        if let Some(free) = &free {
+            rows.push(Row::new(l.pick(texts::systems::SPACE_FREE)).trail(Trail::Text(free)));
+        }
+        let facts = widgets::list(&mut c, t, f, y, &rows);
         let mounted = matches!(s.data, Data::Open | Data::Locked { .. });
         let remove = Row::new(l.pick(texts::systems::REMOVE)).tint(t.pal.danger);
         let (remove, act) = match mounted {
@@ -3270,6 +3296,11 @@ pub fn systems(cx: &Ctx) -> Frame {
         let removing = widgets::list(&mut c, t, f, facts.bottom + t.m.card_gap, &[remove]);
         out.extend(hits(&removing.rows, &[act]));
         y = removing.bottom;
+        // What is wrong with the second system's places, where anything is:
+        // the page says so instead of leaving it for the next switch.
+        if let Some(said) = systems.health.said() {
+            y = widgets::footnote(&mut c, t, f, y, &said);
+        }
         if s.asking_delete && mounted {
             let ask = l.pick(match starts {
                 Who::Other => texts::systems::ASK_REMOVE_RUNNING,

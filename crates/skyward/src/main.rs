@@ -508,6 +508,51 @@ fn lp(super_dev: &Path, slot: Option<u32>) -> Result<()> {
     Ok(())
 }
 
+/// What the configuration says that the phone does not bear out, one line
+/// each. Read after the modules are loaded and the nodes are made, since
+/// that is when what it names is there to find.
+fn doctor(cfg: &DeviceConfig) -> Vec<String> {
+    let mut problems = Vec::new();
+    if cfg.display.width == 0 || cfg.display.height == 0 {
+        problems.push("the display is given no size, so the pages have none to draw to".to_string());
+    }
+    let folders = module_folders(cfg).unwrap_or_default();
+    for name in &cfg.modules.load {
+        let file = format!("{name}.ko");
+        if !folders.iter().any(|folder| folder.join(&file).is_file()) {
+            let searched: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
+            problems.push(format!("module {file} is in none of {}", searched.join(", ")));
+        }
+    }
+    for owners in &cfg.owners {
+        for path in &owners.paths {
+            if !std::path::Path::new(path).exists() {
+                problems.push(format!("{path} is given to {} but is not there", owners.user));
+            }
+        }
+    }
+    for service in &cfg.services {
+        if !std::path::Path::new(&service.path).exists() {
+            problems.push(format!("{} is named as a program but is not there", service.path));
+        }
+    }
+    if let Some(wlan) = &cfg.wlan {
+        if !std::path::Path::new(&wlan.supplicant).exists() {
+            problems.push(format!("{} is named as the supplicant but is not there", wlan.supplicant));
+        }
+        for firmware in &wlan.firmware {
+            // One kept on a partition of its own is not mounted yet.
+            if firmware.partition.is_some() {
+                continue;
+            }
+            if !std::path::Path::new(&firmware.path).exists() {
+                problems.push(format!("{} is named as firmware but is not there", firmware.path));
+            }
+        }
+    }
+    problems
+}
+
 /// The folders of the module sources the configuration lists, in the
 /// order a module is looked for in them.
 fn module_folders(cfg: &DeviceConfig) -> Result<Vec<PathBuf>> {
@@ -558,6 +603,19 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     for path in load_modules(cfg, &cfg.modules.load)? {
         skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
     }
+    // What the configuration says, held against the phone now that the
+    // modules are in and the nodes are made. A module it names that is in
+    // none of the sources, a file its owners give away that is not there, a
+    // program or firmware it expects that the partitions do not carry: each
+    // is a configuration that will not do what it says, and saying so here
+    // costs less than working it out from what the phone does later. It runs
+    // before the files are handed over, since a name that is not there stops
+    // the hand-over and with it everything after.
+    let problems = doctor(cfg);
+    for problem in &problems {
+        skyward_sys::kmsg(&format!("configuration: {problem}"))?;
+    }
+    skyward_sys::kmsg(&format!("configuration checked: {} of what it says does not hold", problems.len()))?;
     if !cfg.owners.is_empty() {
         let handed = hand_over(&cfg.owners)?;
         skyward_sys::kmsg(&format!("{handed} of the phone's own files handed to the accounts its init gives them"))?;

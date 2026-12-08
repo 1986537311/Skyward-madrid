@@ -48,6 +48,9 @@ pub struct DeviceInfo {
     pub security_patch: Option<PatchLevel>,
     pub kernel: String,
     pub storage: Storage,
+    /// The bytes free in the data partition, where it is open to count; none
+    /// where it is not, as while it is still locked.
+    pub data_free: Option<u64>,
     pub battery: Option<Battery>,
     pub slot: Option<Slot>,
     pub snapshot: SnapshotState,
@@ -173,11 +176,26 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         security_patch: system.get("ro.build.version.security_patch").map(|s| s.parse()).transpose()?,
         kernel: kernel_release()?,
         storage: storage()?,
+        data_free: data_free(),
         battery,
         slot: skyward_vab::current_slot()?,
         snapshot: skyward_vab::snapshot_state()?,
         boot: Boot { unlocked, verified: skyward_block::boot_param("androidboot.verifiedbootstate")? },
     })
+}
+
+/// The bytes free in the data partition, where it is mounted; none where it
+/// is not, as while the partition is still locked. Read every time the
+/// details are, so a page that outlives the unlock sees the room they leave.
+fn data_free() -> Option<u64> {
+    #[cfg(target_os = "android")]
+    {
+        skyward_block::mount::space(std::path::Path::new("/data")).ok().map(|space| space.available)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        None
+    }
 }
 
 /// The property Android keeps its time zone under, by the zone's name in
