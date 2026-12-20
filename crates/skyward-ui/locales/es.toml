@@ -591,9 +591,17 @@ wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
 
+appearance = "Tema"
 [home]
 tap_to_see_why = "Toca para ver el motivo"
 no_second_system = "Sin segundo sistema"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Linterna"
+dark = "Dark"
 
 [skyward_update]
 updating = "Actualizando"
@@ -615,6 +623,7 @@ from_github = "La nueva versión se descarga de GitHub y se escribe en las parti
 both_slots = "La nueva versión se escribe en la partición recovery de la ranura del próximo arranque, y en la de la otra ranura si contiene Skyward."
 reboot_to_use = "Después de actualizar, reinicia en recovery para usar la nueva versión."
 
+
 [settings]
 light_mode = "Modo claro"
 dark_mode = "Modo oscuro"
@@ -629,6 +638,7 @@ file_transfer_note = "Si está activada, una computadora puede gestionar los arc
 debugging = "Depuración"
 about = "Acerca de"
 
+interface = "Interface"
 [reboot]
 to = "Reiniciar en"
 next_boot = "Próximo arranque"
@@ -671,6 +681,8 @@ voltage = "Voltaje"
 internal_storage = "Almacenamiento interno"
 free_of = "{free} libres de {total}"
 total_unmounted = "{total} en total · partición data no montada"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Descifrar la partición data"
@@ -780,6 +792,13 @@ more_commands = "Puedes enviar más comandos desde la computadora."
 reason = "Motivo"
 package = "Paquete"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "Hay que borrar todos los datos"
 version_resets_with_cache = "Después de instalar {v} se vacía la partición data, aplicaciones, cuentas, ajustes y almacenamiento interno incluidos, y se formatean las particiones metadata y cache."
@@ -856,6 +875,9 @@ everything = "Todo"
 stays = "El sistema y las actualizaciones instaladas se conservan. Después habrá que configurar el teléfono de nuevo."
 note = "Para borrar los datos o la caché de aplicaciones, antes hay que descifrar la partición data. Lo que se borra no se puede recuperar."
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, y Android/data y Android/media del almacenamiento interno. Las aplicaciones vuelven a estar como recién instaladas"
 media = "/data/media: las fotos, los videos y los archivos de /sdcard"
@@ -933,6 +955,7 @@ verify = "Verificar al terminar"
 verify_note = "Comprueba que los archivos de la copia estén íntegros"
 note = "Las copias de seguridad se guardan en la carpeta Skyward/backups, con el nombre del momento en que empezaron."
 
+selected = "{count} partitions selected"
 [restore]
 backups = "Copias de seguridad"
 none = "Sin copias de seguridad"
@@ -1056,6 +1079,8 @@ file_info = "Información del archivo"
 folder_info = "Información de la carpeta"
 rename_note = "Un nombre no puede contener “/”. Toca Listo para guardarlo."
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 one = "{size} ({n} byte)"
 many = "{size} ({n} bytes)"
@@ -1401,6 +1426,7 @@ usb_drive_format = "Usa una unidad USB con formato FAT32 o exFAT. {why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Formato de hora"
 always_on_date = "Cita siempre activa"
@@ -1523,3 +1549,26 @@ auto_patch = "Parchear automáticamente tras instalar"
 auto_patch_note = "Después de escribir una actualización, parchea la imagen boot de la nueva ranura con el root instalado antes de reiniciar."
 none = "Desactivado"
 other_root = "Restaura primero la imagen boot del otro gestor de root; ambos no pueden coexistir."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Solo cambian los colores; el diseño se mantiene."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

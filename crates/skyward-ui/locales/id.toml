@@ -581,9 +581,17 @@ wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
 
+appearance = "Tema"
 [home]
 tap_to_see_why = "Ketuk untuk lihat sebabnya"
 no_second_system = "Tidak ada sistem kedua"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Senter"
+dark = "Dark"
 
 [skyward_update]
 updating = "Mengupdate"
@@ -605,6 +613,7 @@ from_github = "Versi baru didownload dari GitHub dan ditulis ke partisi recovery
 both_slots = "Versi baru ditulis ke partisi recovery slot yang digunakan pada booting berikutnya, dan ke partisi recovery slot lainnya jika slot itu berisi Skyward."
 reboot_to_use = "Setelah diupdate, mulai ulang ke recovery untuk menggunakan versi baru."
 
+
 [settings]
 light_mode = "Mode terang"
 dark_mode = "Mode gelap"
@@ -619,6 +628,7 @@ file_transfer_note = "Jika aktif, komputer dapat mengelola file di penyimpanan i
 debugging = "Proses debug"
 about = "Tentang"
 
+interface = "Interface"
 [reboot]
 to = "Mulai ulang ke"
 next_boot = "Booting berikutnya"
@@ -661,6 +671,8 @@ voltage = "Tegangan"
 internal_storage = "Penyimpanan internal"
 free_of = "{free} kosong dari {total}"
 total_unmounted = "Total {total} · partisi data tidak di-mount"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Dekripsi partisi data"
@@ -770,6 +782,13 @@ more_commands = "Anda dapat mengirim perintah lain dari komputer."
 reason = "Alasan"
 package = "Paket"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "Semua data harus dihapus"
 version_resets_with_cache = "Setelah menginstal {v}, partisi data dikosongkan, termasuk aplikasi, akun, setelan, dan penyimpanan internal, lalu partisi metadata dan cache diformat."
@@ -846,6 +865,9 @@ everything = "Semuanya"
 stays = "Sistem dan update yang terinstal tetap ada. Setelah itu ponsel harus disiapkan lagi."
 note = "Menghapus data aplikasi atau cache aplikasi memerlukan partisi data yang sudah didekripsi. Yang sudah dihapus tidak dapat dikembalikan."
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, serta Android/data dan Android/media di penyimpanan internal. Aplikasi kembali seperti saat baru diinstal"
 media = "/data/media: foto, video, dan file di /sdcard"
@@ -921,6 +943,7 @@ verify = "Verifikasi di akhir"
 verify_note = "Memeriksa keutuhan file cadangan"
 note = "Cadangan disimpan di folder Skyward/backups, dinamai menurut waktu mulainya."
 
+selected = "{count} partitions selected"
 [restore]
 backups = "Cadangan"
 none = "Tidak ada cadangan"
@@ -1044,6 +1067,8 @@ file_info = "Info file"
 folder_info = "Info folder"
 rename_note = "Nama tidak boleh berisi “/”. Ketuk Selesai untuk menyimpannya."
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 other = "{size} ({n} byte)"
 
@@ -1387,6 +1412,7 @@ usb_drive_format = "Gunakan drive USB berformat FAT32 atau exFAT. {why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Format waktu"
 always_on_date = "Tanggal selalu aktif"
@@ -1509,3 +1535,26 @@ auto_patch = "Tambal otomatis setelah pemasangan"
 auto_patch_note = "Setelah pembaruan ditulis, tambal image boot slot baru dengan root terpasang sebelum memulai ulang."
 none = "Mati"
 other_root = "Pulihkan dulu image boot pengelola root lainnya; keduanya tidak bisa berdampingan."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Hanya warnanya yang berubah; tata letaknya tetap."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

@@ -69,6 +69,10 @@ pub enum Icon {
     KernelSu,
     /// Magisk's mask.
     Magisk,
+    /// A flash of lightning: the torch.
+    Torch,
+    /// A crescent moon: the dark theme.
+    Moon,
 }
 
 /// The stock icons' box: every outline here is laid out in it.
@@ -200,6 +204,8 @@ const GEAR: &[Part] = &[
 ];
 
 const POWER: &[Part] = &[add(Shape::Line("M10.14,9.48A6.9,6.9 0 1 0 17.86,9.48", 2.4)), add(Shape::Line("M14,5.9V13", 2.4))];
+const TORCH: &[Part] = &[add(Shape::Fill("M15.6,3L6,15.4H12.4L10.4,25L21,12.2H14.6Z"))];
+const MOON: &[Part] = &[add(Shape::Fill("M14,3.5a10.5,10.5 0 1,0 10.5,10.5c0,-0.54 -0.05,-1.07 -0.12,-1.59a6.29,6.29 0 0,1 -3.97,1.59a6.3,6.3 0 0,1 -6.3,-6.3c0,-1.53 0.55,-2.93 1.46,-4.03C15.05,3.52 14.54,3.5 14,3.5z"))];
 
 const GLOBE: &[Part] = &[add(Shape::Fill(
     "M14,5.168C18.877,5.168 22.83,9.122 22.83,14C22.83,18.878 18.877,22.832 14,22.832C9.123,22.832 5.17,18.878 5.17,14\
@@ -387,6 +393,8 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
         Icon::Systems => (SYSTEMS, 1.0),
         Icon::KernelSu => (KERNEL_SU, 1.0),
         Icon::Magisk => (MAGISK, 1.0),
+        Icon::Torch => (TORCH, 1.0),
+        Icon::Moon => (MOON, 1.0),
     }
 }
 

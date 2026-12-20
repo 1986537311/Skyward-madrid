@@ -88,9 +88,26 @@ impl App {
             }
             Action::Back | Action::CloseSearch => return self.back(now),
             Action::Nothing => {}
-            Action::Theme { dark } => {
-                if self.state.dark != dark {
-                    self.state.dark = dark;
+            Action::Accent(accent) => {
+                if self.state.accent != accent {
+                    self.state.accent = accent;
+                    self.refresh();
+                }
+            }
+            Action::Theme(kind) => {
+                if self.state.theme != kind
+                    || self.state.follow_system
+                    || self.state.night_theme
+                    || self.state.accent != crate::theme::Accent::Theme
+                {
+                    self.state.theme = kind;
+                    // Picking a theme is choosing it by hand, which stops the
+                    // pages following the system or the clock and returns the
+                    // accent to the theme's own.
+                    self.state.follow_system = false;
+                    self.state.night_theme = false;
+                    self.state.accent = crate::theme::Accent::Theme;
+                    self.state.dark = kind.dark();
                     self.refresh();
                 }
             }
@@ -112,6 +129,21 @@ impl App {
                     self.state.time_zone = at;
                 }
                 self.state.follow_system_zone.toggle();
+                self.refresh();
+            }
+            Action::Torch => {
+                self.state.torch = !self.state.torch;
+                self.refresh();
+                return vec![Effect::Torch(self.state.torch)];
+            }
+            // The quick panel's dark switch: choose dark or light by hand,
+            // leaving the ways the theme was chosen for it.
+            Action::Toggle(Switch::Dark) => {
+                let dark = !self.theme_kind().dark();
+                self.state.theme = if dark { crate::theme::Kind::Obsidian } else { crate::theme::Kind::Dawn };
+                self.state.follow_system = false;
+                self.state.night_theme = false;
+                self.state.dark = dark;
                 self.refresh();
             }
             Action::Toggle(switch) => {
@@ -148,10 +180,23 @@ impl App {
                     Switch::AvbVerity => &mut self.state.avb_verity,
                     Switch::AvbVerification => &mut self.state.avb_verification,
                     Switch::KernelSuOnline => &mut self.state.kernel_su_online,
-                    Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
+                    Switch::FollowSystem => &mut self.state.follow_system,
+                    Switch::NightTheme => &mut self.state.night_theme,
+                    Switch::Wlan | Switch::SystemTimeZone | Switch::Dark => unreachable!("the switch is turned above"),
                 };
                 *on = !*on;
                 let now_on = *on;
+                // Following the system and the clock are ways of choosing
+                // the theme; one leaves the other off.
+                if switch == Switch::FollowSystem && now_on {
+                    self.state.night_theme = false;
+                }
+                if switch == Switch::NightTheme && now_on {
+                    self.state.follow_system = false;
+                }
+                if matches!(switch, Switch::FollowSystem | Switch::NightTheme) {
+                    self.state.dark = self.theme_kind().dark();
+                }
                 if matches!(switch, Switch::AodTap | Switch::WakeTap) {
                     self.dark_touch = None;
                     self.last_tap = None;
@@ -237,25 +282,71 @@ impl App {
                 self.go_home();
                 return vec![Effect::Dismiss];
             }
+            Action::DeletePicked => {
+                if self.state.ticked.is_empty() {
+                    return vec![];
+                }
+                self.open(Screen::DeleteEntries);
+            }
+            Action::FileSelect => {
+                self.state.selecting = !self.state.selecting;
+                self.state.ticked.clear();
+                self.refresh();
+            }
+            Action::FilePick(i) => {
+                let entry = self.state.files.entry(i).clone();
+                if let Some(k) = self.state.ticked.iter().position(|n| n == &entry.name) {
+                    self.state.ticked.remove(k);
+                } else {
+                    self.state.file = Some(entry.clone());
+                    self.state.ticked.push(entry.name);
+                }
+                self.refresh();
+            }
             Action::PickEntry(op) => {
-                let path = self.entry_path();
-                self.state.clip = Some(Clip { op, path });
-                return self.back(now);
+                if self.screen() == Screen::FileInfo {
+                    let path = self.entry_path();
+                    self.state.clip = Some(Clip { op, paths: vec![path] });
+                    return self.back(now);
+                }
+                // Picked from the file manager's own bar: the ticked entries
+                // go together, and the paste bar takes over.
+                let paths: Vec<String> = match self.state.files.entries.as_ref() {
+                    Ok(entries) => entries
+                        .iter()
+                        .filter(|e| self.state.ticked.contains(&e.name))
+                        .map(|e| self.state.files.inside(&e.name))
+                        .collect(),
+                    Err(_) => Vec::new(),
+                };
+                if paths.is_empty() {
+                    return vec![];
+                }
+                self.state.clip = Some(Clip { op, paths });
+                self.state.selecting = false;
+                self.state.ticked.clear();
+                self.refresh();
+                return vec![];
             }
             // A folder cannot go inside itself, and an entry moved to the
             // folder it is in stays put: the entry stays picked for another
             // folder.
             Action::Paste => {
-                let clip = self.state.clip.clone().expect("only a picked entry is pasted");
-                let (path, folder) = (std::path::Path::new(&clip.path), std::path::Path::new(&self.state.files.path));
-                let name = path.file_name().map_or_else(|| clip.path.clone(), |n| n.to_string_lossy().into_owned());
-                if folder.starts_with(path) {
-                    self.say(&texts::toast::inside_itself(l, name), now);
-                } else if clip.op == FileOp::Move && path.parent() == Some(folder) {
-                    self.say(&texts::toast::already_there(l, name), now);
-                } else {
-                    return vec![Effect::Paste { op: clip.op, path: clip.path, into: self.state.files.path.clone(), clash: None }];
+                let clip = self.state.clip.clone().expect("only picked entries are pasted");
+                let folder = std::path::Path::new(&self.state.files.path);
+                for p in &clip.paths {
+                    let path = std::path::Path::new(p);
+                    let name = path.file_name().map_or_else(|| p.clone(), |n| n.to_string_lossy().into_owned());
+                    if folder.starts_with(path) {
+                        self.say(&texts::toast::inside_itself(l, name), now);
+                        return vec![];
+                    }
+                    if clip.op == FileOp::Move && path.parent() == Some(folder) {
+                        self.say(&texts::toast::already_there(l, name), now);
+                        return vec![];
+                    }
                 }
+                return vec![Effect::Paste { op: clip.op, paths: clip.paths, into: self.state.files.path.clone(), clash: None }];
             }
             Action::Unpick => {
                 self.state.clip = None;
@@ -293,11 +384,11 @@ impl App {
                 self.settle_page();
                 self.refresh();
                 // Skipping the one entry picked leaves nothing to do.
-                if choice == ClashChoice::Skip {
+                if choice == ClashChoice::Skip && clip.paths.len() == 1 {
                     self.state.clip = None;
                     return Vec::new();
                 }
-                return vec![Effect::Paste { op: clip.op, path: clip.path, into, clash: Some(choice) }];
+                return vec![Effect::Paste { op: clip.op, paths: clip.paths, into, clash: Some(choice) }];
             }
             Action::StopJob => {
                 let job = self.state.job.as_mut().expect("only work under way is stopped");
@@ -560,6 +651,38 @@ impl App {
                 }
                 self.shell_folder = folder.clone();
                 return vec![Effect::StartShell(folder)];
+            }
+            Action::ChoosePick(i) => {
+                let screen = self.screen();
+                let Screen::Choose(place) = screen else { unreachable!("only a place's folder is chosen in") };
+                let folder = self.state.folder(screen);
+                let entry = folder.entry(i).clone();
+                match entry.kind {
+                    FileKind::Folder { .. } | FileKind::Link { folder: true, .. } => {
+                        let path = folder.inside(&entry.name);
+                        let scroll = self.top().1;
+                        self.state.folder_mut(screen).leave(scroll);
+                        self.state.chosen = None;
+                        return vec![Effect::ReadPlace(place, path)];
+                    }
+                    _ => {
+                        let on = self.state.chosen.as_deref() == Some(entry.name.as_str());
+                        self.state.chosen = if on { None } else { Some(entry.name) };
+                        self.refresh();
+                    }
+                }
+            }
+            Action::ChooseStart => {
+                let screen = self.screen();
+                let Screen::Choose(place) = screen else { unreachable!("only a place's folder is chosen in") };
+                let Some(name) = self.state.chosen.clone() else { return vec![] };
+                let folder = self.state.folder(screen);
+                let Some(entry) = folder.entries.as_ref().ok().and_then(|es| es.iter().find(|e| e.name == name).cloned()) else {
+                    return vec![];
+                };
+                let path = folder.inside(&name);
+                self.state.chosen = None;
+                return self.install_file(place, path, entry.size, now);
             }
             Action::ChooseEntry(i) => {
                 let screen = self.screen();
@@ -1205,7 +1328,20 @@ impl App {
                     fx.push(Effect::Merge);
                 }
             }
-            Confirm::DeleteEntry => fx.push(Effect::Delete(self.entry_path())),
+            Confirm::DeleteEntry => fx.push(Effect::Delete(vec![self.entry_path()])),
+            Confirm::DeleteEntries => {
+                let paths: Vec<String> = match self.state.files.entries.as_ref() {
+                    Ok(entries) => entries
+                        .iter()
+                        .filter(|e| self.state.ticked.contains(&e.name))
+                        .map(|e| self.state.files.inside(&e.name))
+                        .collect(),
+                    Err(_) => Vec::new(),
+                };
+                self.state.ticked.clear();
+                self.state.selecting = false;
+                fx.push(Effect::Delete(paths));
+            }
             // The partition has to be open; whether its users have unlocked
             // their own files makes no difference.
             Confirm::Relabel => match self.state.data {

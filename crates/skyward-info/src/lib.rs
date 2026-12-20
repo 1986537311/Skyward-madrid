@@ -54,9 +54,13 @@ pub struct DeviceInfo {
     /// What root the phone's boot images carry.
     pub root: Root,
     pub battery: Option<Battery>,
+    pub temperatures: Temperatures,
     pub slot: Option<Slot>,
     pub snapshot: SnapshotState,
     pub boot: Boot,
+    /// Whether the installed system keeps its dark theme on, from its
+    /// settings; none where they cannot be read.
+    pub system_dark: Option<bool>,
 }
 
 /// `ro.build.version.security_patch`, a calendar date.
@@ -145,6 +149,50 @@ pub struct Boot {
     pub verified: Option<String>,
 }
 
+/// The phone's warmth, in tenths of a degree Celsius, from the thermal
+/// zones: the hottest CPU sensor and the wireless chip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Temperatures {
+    pub cpu: Option<i32>,
+    pub wifi: Option<i32>,
+}
+
+const THERMAL: &str = "/sys/class/thermal";
+
+/// Read the warmth of the phone from the thermal zones. A zone that cannot
+/// be read is left out; where none can, both are none.
+pub fn temperatures() -> Temperatures {
+    let mut cpu: Option<i32> = None;
+    let mut wifi: Option<i32> = None;
+    let Ok(entries) = fs::read_dir(THERMAL) else {
+        return Temperatures::default();
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with("thermal_zone") {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(kind) = fs::read_to_string(path.join("type")) else {
+            continue;
+        };
+        let Ok(raw) = fs::read_to_string(path.join("temp")) else {
+            continue;
+        };
+        let Ok(milli) = raw.trim().parse::<i64>() else {
+            continue;
+        };
+        let tenths = (milli / 100) as i32;
+        let kind = kind.trim();
+        if kind.starts_with("cpu") {
+            cpu = Some(cpu.map_or(tenths, |was| was.max(tenths)));
+        } else if kind.contains("wifi") {
+            wifi = Some(wifi.map_or(tenths, |was| was.max(tenths)));
+        }
+    }
+    Temperatures { cpu, wifi }
+}
+
 pub fn collect(cfg: &DeviceConfig) -> Result<DeviceInfo> {
     collect_with(cfg, battery_now()?)
 }
@@ -179,10 +227,159 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         data_free: data_free(),
         root: root_now(),
         battery,
+        temperatures: temperatures(),
         slot: skyward_vab::current_slot()?,
         snapshot: skyward_vab::snapshot_state()?,
         boot: Boot { unlocked, verified },
+        system_dark: system_dark(),
     })
+}
+
+/// Whether the installed system's dark theme is on, from the settings it
+/// keeps under /data once it is open. HyperOS keeps its own switch in the
+/// system settings; plain Android keeps the night mode in the secure ones.
+fn system_dark() -> Option<bool> {
+    if let Ok(raw) = std::fs::read("/data/system/users/0/settings_system.xml")
+        && let Some(v) = abx_setting(&raw, "dark_mode_enable")
+    {
+        return Some(v == "1");
+    }
+    if let Ok(raw) = std::fs::read("/data/system/users/0/settings_secure.xml")
+        && let Some(v) = abx_setting(&raw, "ui_night_mode")
+    {
+        return match v.as_str() {
+            "2" => Some(true),
+            "1" => Some(false),
+            _ => None,
+        };
+    }
+    None
+}
+
+/// One setting out of an Android binary XML (ABX) settings file: the value of
+/// `key`, by the id or name it is written under.
+fn abx_setting(raw: &[u8], key: &str) -> Option<String> {
+    if raw.get(..4)? != b"ABX\0" {
+        return None;
+    }
+    let mut i = 4;
+    let mut pool: Vec<String> = Vec::new();
+    let mut tag = String::new();
+    let mut id = String::new();
+    let mut name = String::new();
+    let mut value = String::new();
+    while i < raw.len() {
+        let token = raw[i];
+        i += 1;
+        let (ty, cmd) = (token & 0xF0, token & 0x0F);
+        match cmd {
+            0x0F => {
+                let attr = abx_interned(raw, &mut i, &mut pool)?;
+                let v = abx_value(raw, &mut i, ty, &mut pool)?;
+                match attr.as_str() {
+                    "id" => id = v,
+                    "name" => name = v,
+                    "value" => value = v,
+                    _ => {}
+                }
+            }
+            0x02 => {
+                if tag == "setting" && (id == key || name == key) {
+                    return Some(value);
+                }
+                tag = abx_interned(raw, &mut i, &mut pool)?;
+                id.clear();
+                name.clear();
+                value.clear();
+            }
+            0x03 => {
+                if tag == "setting" && (id == key || name == key) {
+                    return Some(value);
+                }
+                tag.clear();
+                abx_interned(raw, &mut i, &mut pool)?;
+            }
+            0x04 => {
+                // Text: a string, which settings files rarely carry.
+                match ty {
+                    0x20 => {
+                        abx_str(raw, &mut i)?;
+                    }
+                    0x30 => {
+                        abx_interned(raw, &mut i, &mut pool)?;
+                    }
+                    _ => return None,
+                }
+            }
+            0x00 | 0x01 => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn abx_u16(raw: &[u8], i: &mut usize) -> Option<u16> {
+    let b = raw.get(*i..*i + 2)?;
+    *i += 2;
+    Some(u16::from_be_bytes([b[0], b[1]]))
+}
+
+fn abx_str(raw: &[u8], i: &mut usize) -> Option<String> {
+    let len = abx_u16(raw, i)? as usize;
+    let b = raw.get(*i..*i + len)?;
+    *i += len;
+    String::from_utf8(b.to_vec()).ok()
+}
+
+fn abx_interned(raw: &[u8], i: &mut usize, pool: &mut Vec<String>) -> Option<String> {
+    let idx = abx_u16(raw, i)?;
+    if idx == 0xFFFF {
+        let s = abx_str(raw, i)?;
+        pool.push(s.clone());
+        Some(s)
+    } else {
+        pool.get(idx as usize).cloned()
+    }
+}
+
+fn abx_value(raw: &[u8], i: &mut usize, ty: u8, pool: &mut Vec<String>) -> Option<String> {
+    match ty {
+        0x20 => abx_str(raw, i),
+        0x30 => abx_interned(raw, i, pool),
+        0x60 | 0x70 => {
+            let b = raw.get(*i..*i + 4)?;
+            *i += 4;
+            Some(i32::from_be_bytes([b[0], b[1], b[2], b[3]]).to_string())
+        }
+        0x80 | 0x90 => {
+            let b = raw.get(*i..*i + 8)?;
+            *i += 8;
+            let arr: [u8; 8] = b.try_into().ok()?;
+            Some(i64::from_be_bytes(arr).to_string())
+        }
+        0xA0 => {
+            let b = raw.get(*i..*i + 4)?;
+            *i += 4;
+            let arr: [u8; 4] = b.try_into().ok()?;
+            Some(f32::from_be_bytes(arr).to_string())
+        }
+        0xB0 => {
+            let b = raw.get(*i..*i + 8)?;
+            *i += 8;
+            let arr: [u8; 8] = b.try_into().ok()?;
+            Some(f64::from_be_bytes(arr).to_string())
+        }
+        0xC0 => Some("true".into()),
+        0xD0 => Some("false".into()),
+        0x10 => Some(String::new()),
+        0x40 | 0x50 => {
+            let len = abx_u16(raw, i)? as usize;
+            let b = raw.get(*i..*i + len)?;
+            *i += len;
+            Some(b.iter().map(|x| format!("{x:02x}")).collect())
+        }
+        _ => None,
+    }
 }
 
 /// Whether the bootloader lets its boot images be written, from the names

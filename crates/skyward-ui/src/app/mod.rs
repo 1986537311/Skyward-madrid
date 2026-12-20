@@ -131,6 +131,8 @@ pub enum Screen {
     Files,
     /// One file, and what can be done with it.
     FileInfo,
+    /// The entries ticked in the file manager, before they go.
+    DeleteEntries,
     /// The permission bits of the entry the file page shows, a switch each.
     Permissions,
     /// A text file, changed on the screen's keyboard and then saved.
@@ -193,6 +195,8 @@ pub enum Screen {
     /// Skyward's newest release, and updating to it: its build for the
     /// phone downloaded and written into the recovery partitions.
     SkywardUpdate,
+    /// The theme the pages are drawn in, and every one this build has.
+    Theme,
     /// Skyward's own licence.
     License,
     /// The interface typeface and the terms it is used under.
@@ -253,6 +257,8 @@ pub enum Confirm {
     DeleteEntry,
     /// Delete the backup the restore page shows.
     DeleteBackup,
+    /// Delete the entries ticked in the file manager.
+    DeleteEntries,
     /// Install the update that waits to be agreed to.
     Install,
     /// Install an update that erases all user data after it.
@@ -295,8 +301,13 @@ pub enum Action {
     /// A part of a dialog that answers nothing: it keeps a touch from
     /// reaching the page under the dialog.
     Nothing,
-    Theme { dark: bool },
+    /// Draw the pages in this theme.
+    Theme(crate::theme::Kind),
+    /// Draw the pages with this accent in place of the theme's own.
+    Accent(crate::theme::Accent),
     Toggle(Switch),
+    /// Turn the torch on or off.
+    Torch,
     RebootTarget(usize),
     /// Choose or leave out what the wipe page erases.
     WipeItem(Wipe),
@@ -406,6 +417,16 @@ pub enum Action {
     Paste,
     /// Put the entry picked down again.
     Unpick,
+    /// Pick one entry of the file manager, or put it down again.
+    FilePick(usize),
+    /// Turn the file manager's picking of entries on or off.
+    FileSelect,
+    /// Delete the entry the file manager picked, after its page asks.
+    DeletePicked,
+    /// Pick a file to install on the install page, or look in a folder.
+    ChoosePick(usize),
+    /// Install the file picked on the install page.
+    ChooseStart,
     /// Give the entry the file page shows a new name.
     RenameEntry,
     /// Open the file the file page shows to edit it.
@@ -689,7 +710,7 @@ pub enum Effect {
     TermInput(Vec<u8>),
     /// Copy or move an entry into a folder; with no choice made yet, a name
     /// taken there is told with [`App::file_clash`] instead of going on.
-    Paste { op: FileOp, path: String, into: String, clash: Option<ClashChoice> },
+    Paste { op: FileOp, paths: Vec<String>, into: String, clash: Option<ClashChoice> },
     /// Give an entry a new name; how it went comes back with
     /// [`App::renamed`].
     Rename { path: String, name: String },
@@ -707,7 +728,7 @@ pub enum Effect {
     /// [`App::text_saved`].
     SaveText { path: String, text: String },
     /// Delete an entry, folders whole.
-    Delete(String),
+    Delete(Vec<String>),
     /// Stop the work on files under way.
     StopJob,
     /// Give the data partition's files the SELinux labels the installed
@@ -751,6 +772,8 @@ pub enum Effect {
     /// Turn the WLAN on or off; how it stands comes back with
     /// [`App::set_wlan`].
     Wlan(bool),
+    /// Light the torch or put it out.
+    Torch(bool),
     ScanWlan,
     JoinWlan { ssid: Vec<u8>, name: String, security: Security, password: Secret },
     LeaveWlan,
@@ -793,6 +816,10 @@ enum Drag {
     /// threshold, lifting goes back.
     Edge { start: f32, from_left: bool, armed: bool, x: f32, cy: f32 },
     Slider(Slider, Rect),
+    /// Pulling the quick panel down from the top edge, or pushing it up.
+    Shade { start: f32, from: f32 },
+    /// Dragging the brightness track of the quick panel.
+    ShadeSlider { track: Rect },
     Confirm { which: Confirm, track: Rect, grab: f32 },
     /// Scrolling a terminal's screen back through what the shell wrote, or
     /// the editor's text, `carry` being the part of a row not yet scrolled.
@@ -1286,6 +1313,10 @@ pub struct App {
     /// A swipe-to-confirm control whose knob the power key moved, to draw
     /// again with the page.
     knob: Option<(Confirm, Rect)>,
+    /// How far the quick panel is pulled down, 0 closed to 1 shown, and
+    /// the touches on it as last drawn.
+    shade: f32,
+    shade_hits: Vec<Hit>,
     /// The slider lit takes the volume keys, until the power key lets it
     /// go.
     adjusting: bool,
@@ -1300,7 +1331,7 @@ pub struct App {
     /// The current page's large and bar titles, for their words and the
     /// theme, with their blurred versions as they are needed. A page can
     /// change its title in place, as work on files does once it ends.
-    titles: Option<((&'static str, bool), Blurs, Blurs)>,
+    titles: Option<((&'static str, bool, usize), Blurs, Blurs)>,
     /// The icon and words of the current page's folding search bar, for
     /// its words and the theme.
     search_words: Option<((&'static str, bool), Canvas)>,
@@ -1445,6 +1476,8 @@ impl App {
             chord: None,
             seek: None,
             knob: None,
+            shade: 0.0,
+            shade_hits: Vec::new(),
             adjusting: false,
             height: 0.0,
             drawn: Vec::new(),
@@ -1627,11 +1660,49 @@ impl App {
     }
 
     pub fn theme(&self) -> Theme {
-        let w = self.pane_w();
-        if self.state.dark {
-            Theme::dark(w, self.h, self.px_per_dp)
-        } else {
-            Theme::light(w, self.h, self.px_per_dp)
+        self.theme_of(self.theme_kind())
+    }
+
+    /// The theme the pages draw in now: the installed system's dark mode when
+    /// followed, daylight's when the clock says night, or the one chosen.
+    pub fn theme_kind(&self) -> crate::theme::Kind {
+        if self.state.follow_system
+            && let Some(dark) = self.state.system_dark
+        {
+            return if dark { crate::theme::Kind::Obsidian } else { crate::theme::Kind::Dawn };
+        }
+        if self.state.night_theme {
+            let hour: u32 = crate::fmt::clock(self.state.now, self.state.zone())
+                .get(..2)
+                .and_then(|hour| hour.parse().ok())
+                .unwrap_or(12);
+            return if (7..19).contains(&hour) { crate::theme::Kind::Dawn } else { crate::theme::Kind::Obsidian };
+        }
+        self.state.theme
+    }
+
+    /// `kind`'s theme at this panel's size, with the accent chosen.
+    pub fn theme_of(&self, kind: crate::theme::Kind) -> Theme {
+        let mut t = Theme::of(kind, self.pane_w(), self.h, self.px_per_dp);
+        if let Some(color) = self.state.accent.color(kind.dark()) {
+            t.pal.accent = color;
+        }
+        t
+    }
+
+    /// Tell the pages what dark mode the installed system keeps; while the
+    /// pages follow it, they take it as it changes.
+    pub fn set_system_dark(&mut self, dark: Option<bool>) {
+        if self.state.system_dark == dark {
+            return;
+        }
+        self.state.system_dark = dark;
+        if self.state.follow_system
+            && let Some(on) = dark
+            && self.state.dark != on
+        {
+            self.state.dark = on;
+            self.refresh();
         }
     }
 

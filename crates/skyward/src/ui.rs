@@ -1459,6 +1459,7 @@ impl<'a> Pages<'a> {
         let locale = request.locale.as_deref().or(info.locale.as_deref());
         let named = locale.map(Lang::for_locale).transpose()?;
         app.take_settings(kept.settings(), named);
+        app.set_system_dark(info.system_dark);
         let keeper = Keeper::new(&kept);
         skyward_sys::kmsg(&format!(
             "the pages speak {:?}, {}, and the locale named is {}",
@@ -2017,7 +2018,7 @@ impl<'a> Pages<'a> {
     fn take_readings(&mut self, now: u64) -> Result<()> {
         for reading in self.readings.taken() {
             match reading {
-                Reading::Battery(battery, at) => {
+                Reading::Battery(battery, temperatures, at) => {
                     if self.asked.is_some_and(|asked| at >= asked) {
                         self.asked = None;
                     }
@@ -2027,6 +2028,10 @@ impl<'a> Pages<'a> {
                     {
                         plug(&mut self.app, &self.info.battery, &battery, now)?;
                         self.info.battery = battery;
+                        self.app.refresh();
+                    }
+                    if temperatures != self.info.temperatures {
+                        self.info.temperatures = temperatures;
                         self.app.refresh();
                     }
                 }
@@ -2041,6 +2046,7 @@ impl<'a> Pages<'a> {
                     {
                         plug(&mut self.app, &self.info.battery, &all.battery, now)?;
                         self.info = all;
+                        self.app.set_system_dark(self.info.system_dark);
                         self.app.refresh();
                     }
                 }
@@ -3326,11 +3332,12 @@ impl Pages<'_> {
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,
-            Effect::Paste { op, path, into, clash } => self.paste(op, path, into, clash, now)?,
-            Effect::Delete(path) => {
+            Effect::Paste { op, paths, into, clash } => self.paste(op, paths, into, clash, now)?,
+            Effect::Delete(paths) => {
                 ensure!(self.worker.is_none(), "work on files is under way already");
-                self.worker = Some(filework::Worker::start(filework::Task::Delete { path: PathBuf::from(&path) })?);
-                self.app.file_job_started(FileTask::Delete { path });
+                let froms: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+                self.worker = Some(filework::Worker::start(filework::Task::Delete { paths: froms })?);
+                self.app.file_job_started(FileTask::Delete { paths });
             }
             Effect::StopJob => self.worker.as_ref().context("there is no work on files to stop")?.stop(),
             Effect::Relabel => self.relabel(now)?,
@@ -3363,6 +3370,7 @@ impl Pages<'_> {
                 self.merger = Some(merge::Merger::start(slot, true)?);
             }
             Effect::Wlan(on) => wlan_worker(&self.wlan)?.send(if on { wlan::Command::On } else { wlan::Command::Off }),
+            Effect::Torch(on) => Self::torch(on)?,
             Effect::ScanWlan => {
                 self.scanned_at = Instant::now();
                 wlan_worker(&self.wlan)?.send(wlan::Command::Scan);
@@ -3587,15 +3595,16 @@ impl Pages<'_> {
 
     /// Copy or move `path` into the folder `into`. A name taken where an
     /// entry goes is the user's to decide on before anything is written.
-    fn paste(&mut self, op: FileOp, path: String, into: String, clash: Option<ClashChoice>, now: u64) -> Result<()> {
+    fn paste(&mut self, op: FileOp, paths: Vec<String>, into: String, clash: Option<ClashChoice>, now: u64) -> Result<()> {
         ensure!(self.worker.is_none(), "work on files is under way already");
+        let sources: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
         let clash = match clash {
             Some(choice) => clash_rule(choice),
-            None => match skyward_files::clashes(&[PathBuf::from(&path)], Path::new(&into)) {
+            None => match skyward_files::clashes(&sources, Path::new(&into)) {
                 Ok(taken) if taken.is_empty() => skyward_files::Clash::Refuse,
                 Ok(taken) => {
                     let names = taken.iter().map(|t| t.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())).collect();
-                    self.app.file_clash(op, path, into, names);
+                    self.app.file_clash(op, paths, into, names);
                     return Ok(());
                 }
                 Err(e) => {
@@ -3611,15 +3620,44 @@ impl Pages<'_> {
                 return Ok(());
             }
         };
-        let (from, to) = (PathBuf::from(&path), PathBuf::from(&into));
+        let to = PathBuf::from(&into);
         let (task, shown) = match op {
-            FileOp::Copy => (filework::Task::Copy { from, into: to, clash, ownership }, FileTask::Copy { path, into }),
-            FileOp::Move => (filework::Task::Move { from, into: to, clash, ownership }, FileTask::Move { path, into }),
+            FileOp::Copy => (filework::Task::Copy { from: sources, into: to, clash, ownership }, FileTask::Copy { paths, into }),
+            FileOp::Move => (filework::Task::Move { from: sources, into: to, clash, ownership }, FileTask::Move { paths, into }),
         };
         self.worker = Some(filework::Worker::start(task)?);
         self.app.file_job_started(shown);
         Ok(())
     }
+
+/// Turn the torch on or off: the white flash LED's brightness, at its full
+/// current while on.
+fn torch(on: bool) -> Result<()> {
+    let leds = std::path::Path::new("/sys/class/leds");
+    let named = leds.join("white:flash-1");
+    let chosen = if named.join("brightness").exists() {
+        Some(named)
+    } else {
+        std::fs::read_dir(leds).ok().and_then(|entries| {
+            entries.flatten().map(|entry| entry.path()).find(|path| {
+                let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+                (name.contains("flash") || name.contains("torch")) && path.join("brightness").exists()
+            })
+        })
+    }
+    .context("this phone's torch LED is not there")?;
+    let level = if on {
+        std::fs::read_to_string(chosen.join("max_brightness"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .unwrap_or(255)
+    } else {
+        0
+    };
+    std::fs::write(chosen.join("brightness"), level.to_string())
+        .with_context(|| format!("set the torch LED {}", chosen.display()))?;
+    Ok(())
+}
 
     /// Give the data partition's files the labels the installed system's
     /// rules give them. Rules kept on a partition that is not mounted are

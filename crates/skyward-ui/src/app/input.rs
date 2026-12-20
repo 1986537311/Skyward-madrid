@@ -122,6 +122,47 @@ impl App {
                     self.drag = Drag::Modal { action };
                     return fx;
                 }
+                // The quick panel: open, it takes every touch; pulled down
+                // from the top edge, it comes out.
+                if !self.split_active() {
+                    if self.shade > 0.5 {
+                        if let Some(hit) = self.shade_hits.iter().find(|h| h.rect.contains(x, y)).copied() {
+                            match hit.action {
+                                Action::Slider(_) => {
+                                    let travel = (hit.rect.w - hit.rect.h).max(1.0);
+                                    self.state.brightness =
+                                        ((x - hit.rect.x - hit.rect.h / 2.0) / travel).clamp(MIN_BRIGHTNESS, 1.0);
+                                    self.drag = Drag::ShadeSlider { track: hit.rect };
+                                    self.dirty = true;
+                                }
+                                action => {
+                                    let keep = matches!(action, Action::Toggle(_) | Action::Torch);
+                                    fx = self.act(action, now);
+                                    if !keep {
+                                        self.shade = 0.0;
+                                        self.shade_hits.clear();
+                                        self.refresh();
+                                    }
+                                }
+                            }
+                            return fx;
+                        }
+                        // Below the panel a touch puts it back; on the panel
+                        // itself, pulling up does.
+                        if y > crate::pages::shade_height(&t) {
+                            self.shade = 0.0;
+                            self.shade_hits.clear();
+                            self.refresh();
+                        } else {
+                            self.drag = Drag::Shade { start: y, from: 1.0 };
+                        }
+                        return fx;
+                    }
+                    if y <= m.status_cy + m.dp(14.0) {
+                        self.drag = Drag::Shade { start: y, from: 0.0 };
+                        return fx;
+                    }
+                }
                 // The first page has nothing to go back to: its edges are
                 // like the rest of it.
                 let at_edge = side.filter(|_| self.can_edge_back());
@@ -270,6 +311,20 @@ impl App {
                     self.drag = Drag::Edge { start, from_left, armed: ready, x, cy };
                     self.dirty = true;
                 }
+                Drag::Shade { start, from } => {
+                    let h = crate::pages::shade_height(&t);
+                    self.shade = (from + (y - start) / h).clamp(0.0, 1.0);
+                    self.drag = Drag::Shade { start, from };
+                    self.dirty = true;
+                    self.layer = None;
+                }
+                Drag::ShadeSlider { track } => {
+                    let travel = (track.w - track.h).max(1.0);
+                    self.state.brightness = ((x - track.x - track.h / 2.0) / travel).clamp(MIN_BRIGHTNESS, 1.0);
+                    self.drag = Drag::ShadeSlider { track };
+                    self.dirty = true;
+                    self.layer = None;
+                }
                 Drag::Slider(which, track) => {
                     self.set_slider(&t, which, track, x);
                     self.drag = Drag::Slider(which, track);
@@ -298,6 +353,15 @@ impl App {
                 Drag::Idle => {}
             },
             Touch::Up => match std::mem::replace(&mut self.drag, Drag::Idle) {
+                Drag::Shade { .. } => {
+                    self.shade = if self.shade > 0.35 { 1.0 } else { 0.0 };
+                    if self.shade == 0.0 {
+                        self.shade_hits.clear();
+                    }
+                    self.dirty = true;
+                    self.layer = None;
+                }
+                Drag::ShadeSlider { .. } => {}
                 Drag::Press { action: Some(a), .. } => {
                     if let Some(p) = &mut self.row_press {
                         p.lift(now);
@@ -630,8 +694,11 @@ impl App {
     pub(super) fn paint_knob(&mut self, t: &Theme, f: &Fonts, which: Confirm, track: Rect) {
         let (label, danger) = pages::confirm_label(which, &self.state);
         if let Some(fr) = self.frame.as_mut() {
-            fr.canvas.fill_rect(track.x, track.y, track.w, track.h, t.pal.bg);
-            widgets::confirm(&mut fr.canvas, t, f, track.y, label, danger, self.state.confirm);
+            // The caption above the track is part of what has to be cleared
+            // and drawn again, or the knob's repaint lands a line too low.
+            let cap = widgets::confirm_caption(t);
+            fr.canvas.fill_rect(track.x, track.y - cap, track.w, track.h + cap, t.pal.bg);
+            widgets::confirm(&mut fr.canvas, t, f, track.y - cap, label, danger, self.state.confirm);
         }
         self.layer = None;
     }

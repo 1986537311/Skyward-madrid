@@ -10,6 +10,8 @@ pub(super) fn sidebar_section(screen: Screen, restore_job: bool) -> Option<Scree
         Screen::Update => Some(Screen::Update),
         Screen::Slot => Some(Screen::Slot),
         Screen::Systems => Some(Screen::Systems),
+        // the themes are chosen from the settings page
+        Screen::Theme => Some(Screen::Settings),
         Screen::Wlan | Screen::WlanPassword | Screen::WlanNetwork | Screen::WlanAdd => Some(Screen::Wlan),
         Screen::Install | Screen::Choose(_) | Screen::Installing => Some(Screen::Install),
         Screen::Backup => Some(Screen::Backup),
@@ -20,6 +22,7 @@ pub(super) fn sidebar_section(screen: Screen, restore_job: bool) -> Option<Scree
         Screen::Wipe | Screen::Erase => Some(Screen::Wipe),
         Screen::Advanced
         | Screen::Files
+        | Screen::DeleteEntries
         | Screen::FileInfo
         | Screen::Permissions
         | Screen::Editor
@@ -83,7 +86,7 @@ pub(super) struct Split {
     pub(super) title: Fade,
     pub(super) bar: Fade,
     pub(super) snap: bool,
-    pub(super) titles: Option<((&'static str, bool), Blurs, Blurs)>,
+    pub(super) titles: Option<((&'static str, bool, usize), Blurs, Blurs)>,
     pub(super) search_words: Option<((&'static str, bool), Canvas)>,
     pub(super) row_press: Option<RowPress>,
     pub(super) row_art: Option<(Canvas, Canvas)>,
@@ -321,10 +324,17 @@ impl App {
         let term = self.term.as_ref();
         let sp = self.split.as_mut().expect("sidebar composed only in split view");
         let scroll = sp.scroll;
-        let title = sp.frame.as_ref().expect("rendered above").title;
-        let key = (title, dark);
+        let (title, tools) = {
+            let frame = sp.frame.as_ref().expect("rendered above");
+            (frame.title, frame.tools.len())
+        };
+        let key = (title, dark, tools);
         if sp.titles.as_ref().is_none_or(|(k, _, _)| *k != key) {
-            sp.titles = Some((key, Blurs::new(widgets::big_title(&t, f, title)), Blurs::new(widgets::small_title(&t, f, title))));
+            sp.titles = Some((
+                key,
+                Blurs::new(widgets::big_title(&t, f, title)),
+                Blurs::new(widgets::small_title(&t, f, title, tools)),
+            ));
         }
         if let Some(fold) = sp.frame.as_ref().and_then(|fr| fr.fold) {
             let key = (fold.hint, dark);

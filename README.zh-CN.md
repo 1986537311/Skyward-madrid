@@ -6,6 +6,10 @@
 
 Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
+> **定制说明（madrid，OS4.0.36.0.XEOCNXM）**
+>
+> 本仓库基于 [Skyward](https://github.com/kirklin/skyward) 0.5.2，并合并了 [Kinaxie/skyward](https://github.com/Kinaxie/skyward) 的 Root 管理，适配小米 18 Pro Max（madrid）。相对上游修改了界面、下拉快捷面板、文件管理、主题、系统读数、Root 检测和编译信息，完整列表见 [CHANGELOG.md](CHANGELOG.md)。编译：酷安众泰集团门卫大爷。许可证沿用 GPL-3.0-or-later，仓库不包含原厂固件。
+
 <p align="center">
   <img src="assets/home.png" width="30%" alt="首页">
   <img src="assets/settings-dark.png" width="30%" alt="深色模式下的设置">
@@ -199,6 +203,18 @@ target/release/skyward-pack recovery \
   --mono-license resources/fonts/KirkMono-OFL.txt \
   --out target/skyward-nezha.img
 ```
+
+### 在 madrid 上构建
+
+madrid 的 recovery 位于 `vendor_boot` 镜像中，没有单独的 recovery 分区，因此要用对应系统版本的原厂 `vendor_boot.img` 作为基础。从 madrid 的 OS4.0.36.0.XEOCNXM 完整包中取出 `vendor_boot.img`，并在完成上面的 `skyward` 与 `system-init` 构建后运行：
+
+```sh
+python scripts/build-madrid.py --stock vendor_boot.img
+```
+
+脚本需要 Python 3 和 `lz4` 包（`pip install lz4`）。它把构建好的 `skyward`、`system-init`、`devices/madrid.toml`、MiSans 与 KirkMono 字体及 recovery 辅助程序写入原厂 vendor_boot 的 recovery ramdisk，重建 AVB footer，输出 `target/skyward-madrid.img`。本仓库不包含原厂固件。
+
+如果想让“关于”页显示自己的编译人员和编译时间，构建 `skyward` 时设置环境变量 `SKYWARD_BUILD_BY` 和 `SKYWARD_BUILD_TIME`。
 
 测试和代码检查在电脑上运行；只在手机上运行的代码按照手机目标检查：
 

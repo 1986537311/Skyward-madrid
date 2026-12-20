@@ -581,9 +581,17 @@ wipe = "清除数据"
 relabel = "修复 SELinux 上下文"
 filesystems = "文件系统"
 
+appearance = "主题"
 [home]
 tap_to_see_why = "点按查看原因"
 no_second_system = "未安装第二系统"
+
+tile_install = "刷入 zip 包"
+tile_backup = "分区与数据"
+tile_restore = "从备份还原"
+tile_reboot = "系统 / recovery"
+torch = "手电筒"
+dark = "深色"
 
 [skyward_update]
 updating = "正在更新"
@@ -605,6 +613,7 @@ from_github = "新版本从 GitHub 下载，校验 SHA-256 后写入 recovery �
 both_slots = "新版本将写入下次启动所用槽位的 recovery 分区；另一个槽位装有 Skyward 时，也会一并更新。"
 reboot_to_use = "更新完成后，重启到恢复模式即可使用新版本。"
 
+
 [settings]
 light_mode = "浅色模式"
 dark_mode = "深色模式"
@@ -619,6 +628,7 @@ file_transfer_note = "开启后，可在电脑上管理内部存储中的文件�
 debugging = "调试"
 about = "关于"
 
+interface = "界面"
 [reboot]
 to = "重启到"
 next_boot = "下次启动"
@@ -661,6 +671,8 @@ voltage = "电压"
 internal_storage = "机身存储"
 free_of = "可用存储 {free} / 总存储 {total}"
 total_unmounted = "总存储 {total} · data 分区未挂载"
+cpu_temperature = "CPU 温度"
+wifi_temperature = "Wi-Fi 温度"
 
 [decrypt]
 data_partition = "解密 data 分区"
@@ -770,6 +782,13 @@ more_commands = "你可以继续在电脑上发送命令。"
 reason = "原因"
 package = "更新包"
 
+power_title = "不要断电"
+power_one = "写入分区时断电会留下未完成的引导。"
+power_two = "已写入的步骤不会自动回滚。"
+step_check = "检查包"
+step_write = "写入分区"
+step_verify = "校验"
+step_done = "完成"
 [installing.confirm]
 wipe_needed = "需清除全部数据"
 version_resets_with_cache = "安装 {v} 后将清空 data 分区，包括应用、账户、设置和内部存储，并格式化 metadata 和 cache 分区。"
@@ -846,6 +865,9 @@ everything = "全部内容"
 stays = "系统和已安装的更新不受影响，清除后需重新设置手机。"
 note = "清除应用数据和应用缓存前，需先完成「解密」。清除后无法恢复。"
 
+danger_title = "这会删除所有用户数据"
+danger_one = "包括照片、应用和存储卡内容，无法恢复。"
+danger_two = "已备份的分区不受影响。"
 [wipe.what]
 app_data = "/data/data、/data/user、/data/user_de，以及内部存储中的 Android/data、Android/media，应用将恢复到初始状态"
 media = "/data/media，即 /sdcard 中的照片、视频和文件"
@@ -921,6 +943,7 @@ verify = "完成后校验"
 verify_note = "确认备份文件完整"
 note = "备份将保存在 Skyward/backups 文件夹中，以开始备份的时间命名。"
 
+selected = "已选 {count} 个分区"
 [restore]
 backups = "备份"
 none = "暂无备份"
@@ -1044,6 +1067,8 @@ file_info = "文件信息"
 folder_info = "文件夹信息"
 rename_note = "名称不能包含\"/\"。点击「完成」保存。"
 
+more = "更多"
+ask_delete_ticked = "删除所选项？文件夹会连同内容一起删除，无法恢复。"
 [files.size]
 other = "{size}（{n} 字节）"
 
@@ -1387,6 +1412,7 @@ usb_drive_format = "请使用 FAT32 或 exFAT 格式的 U 盘。{why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "开始安装"
 [local]
 time_format = "时间格式"
 always_on_date = "息屏日期"
@@ -1438,7 +1464,7 @@ output_title = "输出"
 build_info = "编译信息"
 built_for = "编译设备"
 built_at = "编译时间"
-built_by = "编译者"
+built_by = "编译人员"
 tap_to_type = "点按输入密码"
 enter_code = "输入密码"
 merge_after = "安装后合并"
@@ -1509,3 +1535,26 @@ auto_patch = "刷机后自动修补"
 auto_patch_note = "系统更新写入后，重启前用已安装的 Root 修补新槽的 boot 镜像。"
 none = "关闭"
 other_root = "请先恢复另一个 Root 的原厂 boot，两者不能共存。"
+
+[theme]
+obsidian = "曜石"
+graphite = "石墨"
+midnight = "极夜"
+dawn = "晨雾"
+note = "只换配色，页面布局不变。"
+
+obsidian_note = "黑底 · 绿强调"
+graphite_note = "深灰底 · 蓝强调"
+midnight_note = "纯黑底 · 橙强调"
+dawn_note = "浅色底 · 靛蓝强调"
+follow = "跟随系统"
+follow_note = "按安装系统的深色模式自动选择"
+accent = "强调色"
+accent_note = "选中的颜色用于开关、滑块和高亮部分；重新选择主题会恢复该主题自带的强调色。"
+night = "夜间自动深色"
+night_note = "按所选时区，07:00–19:00 使用晨雾，其余时间使用曜石。"
+
+[about]
+system = "系统"
+battery = "电量"
+battery_storage = "电池与存储"

@@ -6,6 +6,12 @@ English | [简体中文](README.zh-CN.md)
 
 Skyward is a recovery written in Rust, from scratch.
 
+> **Fork note (madrid, OS4.0.36.0.XEOCNXM)**
+>
+> This tree is a modified fork of [Skyward](https://github.com/kirklin/skyward) 0.5.2, with Root management from [Kinaxie/skyward](https://github.com/Kinaxie/skyward). It is adapted to the Xiaomi 18 Pro Max (madrid) and changes the interface, pull-down quick panel, file manager, themes, system readings, Root detection and build information. See [CHANGELOG.md](CHANGELOG.md) (Chinese) for the full list.
+>
+> Built by 酷安众泰集团门卫大爷. Licensed under GPL-3.0-or-later, as the base project. No stock firmware is included.
+
 <p align="center">
   <img src="assets/home.png" width="30%" alt="Home">
   <img src="assets/settings-dark.png" width="30%" alt="Settings in dark mode">
@@ -268,6 +274,18 @@ target/release/skyward-pack recovery \
   --mono-license resources/fonts/KirkMono-OFL.txt \
   --out target/skyward-nezha.img
 ```
+
+### Building for madrid
+
+madrid keeps its recovery inside the `vendor_boot` image rather than in a recovery partition, so the stock `vendor_boot.img` of the matching build is used as the base. Take `vendor_boot.img` out of the full OS4.0.36.0.XEOCNXM package for madrid, then after the `skyward` and `system-init` builds above run:
+
+```sh
+python scripts/build-madrid.py --stock vendor_boot.img
+```
+
+The script needs Python 3 and the `lz4` package (`pip install lz4`). It injects the built `skyward`, `system-init`, `devices/madrid.toml`, the MiSans and KirkMono fonts and the recovery helpers into the vendor_boot recovery ramdisk, rebuilds the AVB footer and writes `target/skyward-madrid.img`. The stock firmware is not part of this repository.
+
+To show your own builder and time on the About page, set `SKYWARD_BUILD_BY` and `SKYWARD_BUILD_TIME` when building `skyward`.
 
 Tests and lints run on the computer; what runs only on the phone is linted for it:
 

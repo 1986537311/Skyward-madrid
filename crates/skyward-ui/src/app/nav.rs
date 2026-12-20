@@ -103,6 +103,20 @@ impl App {
     /// and in a place, until it reaches the place's top.
     pub(super) fn back(&mut self, now: u64) -> Vec<Effect> {
         let mut fx = Vec::new();
+        // The quick panel closes first, on the page it was pulled over.
+        if self.shade > 0.0 {
+            self.shade = 0.0;
+            self.shade_hits.clear();
+            self.refresh();
+            return fx;
+        }
+        // The file manager's selection ends on back before the folder is left.
+        if self.screen() == Screen::Files && self.state.selecting {
+            self.state.selecting = false;
+            self.state.ticked.clear();
+            self.refresh();
+            return fx;
+        }
         if self.state.new_folder {
             self.close_new_folder(now);
             return fx;

@@ -37,6 +37,20 @@ pub struct Settings {
     /// names none, as fastboot's does.
     pub spoken: Option<String>,
     pub dark: bool,
+    /// The theme, by the name [`crate::theme::Kind::name`] gives it: empty in
+    /// a file written before there were themes.
+    #[serde(default)]
+    pub theme: String,
+    /// The theme follows the installed system's dark mode.
+    #[serde(default)]
+    pub follow_system: bool,
+    /// The accent chosen in place of the theme's, by its name; empty or
+    /// unknown for the theme's own.
+    #[serde(default)]
+    pub accent: String,
+    /// The pages are light by day and dark by night.
+    #[serde(default)]
+    pub night_theme: bool,
     /// The brightness slider's place, from 0 at its left end to 1.
     pub brightness: f32,
     /// How long the screen stays on with nothing touched, in seconds; 0
@@ -143,6 +157,10 @@ impl Settings {
             language: state.language_chosen.then(|| state.lang.tag().to_string()),
             spoken: Some(state.lang.tag().to_string()),
             dark: state.dark,
+            theme: state.theme.name().to_string(),
+            follow_system: state.follow_system,
+            accent: state.accent.name().to_string(),
+            night_theme: state.night_theme,
             brightness: state.brightness,
             screen_off: SCREEN_OFF[state.screen_off].map_or(0, |ms| ms / 1000),
             follow_system_time_zone: state.follow_system_zone,
@@ -202,7 +220,17 @@ impl Settings {
             state.lang = lang;
             state.language_chosen = true;
         }
-        state.dark = self.dark;
+        // A file written before the themes existed names none, so it keeps
+        // the one of the two it could have said.
+        state.theme = crate::theme::Kind::from_name(&self.theme)
+            .unwrap_or(if self.dark { crate::theme::Kind::Obsidian } else { crate::theme::Kind::Dawn });
+        state.dark = state.theme.dark();
+        state.follow_system = self.follow_system;
+        state.accent = crate::theme::Accent::from_name(&self.accent).unwrap_or_default();
+        state.night_theme = self.night_theme;
+        if state.follow_system && let Some(dark) = state.system_dark {
+            state.dark = dark;
+        }
         if (0.0..=1.0).contains(&self.brightness) {
             state.brightness = self.brightness;
         }

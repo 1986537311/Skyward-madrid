@@ -586,9 +586,17 @@ wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
 filesystems = "Hệ thống tệp"
 
+appearance = "Giao diện"
 [home]
 tap_to_see_why = "Nhấn để xem lý do"
 no_second_system = "Chưa có hệ thống thứ hai"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Đèn pin"
+dark = "Dark"
 
 [skyward_update]
 updating = "Đang cập nhật"
@@ -610,6 +618,7 @@ from_github = "Phiên bản mới được tải xuống từ GitHub và ghi và
 both_slots = "Phiên bản mới được ghi vào phân vùng recovery của khe khởi động lần tới, và của khe còn lại nếu khe đó đang chứa Skyward."
 reboot_to_use = "Sau khi cập nhật, hãy khởi động lại vào recovery để dùng phiên bản mới."
 
+
 [settings]
 light_mode = "Chế độ sáng"
 dark_mode = "Chế độ tối"
@@ -624,6 +633,7 @@ file_transfer_note = "Khi bật, máy tính có thể quản lý các tệp tron
 debugging = "Gỡ lỗi"
 about = "Giới thiệu"
 
+interface = "Interface"
 [reboot]
 to = "Khởi động lại vào"
 next_boot = "Lần khởi động tới"
@@ -666,6 +676,8 @@ voltage = "Điện áp"
 internal_storage = "Bộ nhớ trong"
 free_of = "Còn trống {free} trên tổng {total}"
 total_unmounted = "Tổng {total} · phân vùng data chưa gắn kết"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Giải mã phân vùng data"
@@ -775,6 +787,13 @@ more_commands = "Bạn có thể gửi thêm lệnh từ máy tính."
 reason = "Lý do"
 package = "Gói"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "Phải xóa toàn bộ dữ liệu"
 version_resets_with_cache = "Sau khi cài {v}, phân vùng data sẽ bị làm trống, gồm cả ứng dụng, tài khoản, cài đặt và bộ nhớ trong, đồng thời phân vùng metadata và cache sẽ bị định dạng."
@@ -851,6 +870,9 @@ everything = "Toàn bộ nội dung"
 stays = "Hệ thống và các bản cập nhật đã cài được giữ lại. Sau đó phải thiết lập lại điện thoại."
 note = "Muốn xóa dữ liệu ứng dụng hoặc bộ nhớ đệm ứng dụng thì phải giải mã phân vùng data trước. Dữ liệu đã xóa không thể lấy lại."
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, cùng Android/data và Android/media trong bộ nhớ trong. Ứng dụng trở về trạng thái như lúc mới cài"
 media = "/data/media: ảnh, video và tệp trong /sdcard"
@@ -927,6 +949,7 @@ verify = "Xác minh khi xong"
 verify_note = "Kiểm tra các tệp của bản sao lưu còn nguyên vẹn"
 note = "Bản sao lưu nằm trong thư mục Skyward/backups, đặt tên theo thời điểm bắt đầu."
 
+selected = "{count} partitions selected"
 [restore]
 backups = "Bản sao lưu"
 none = "Không có bản sao lưu"
@@ -1050,6 +1073,8 @@ file_info = "Thông tin tệp"
 folder_info = "Thông tin thư mục"
 rename_note = "Tên không được chứa “/”. Nhấn Xong để lưu."
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 one = "{size} ({n} byte)"
 other = "{size} ({n} byte)"
@@ -1394,6 +1419,7 @@ usb_drive_format = "Hãy dùng ổ USB định dạng FAT32 hoặc exFAT. {why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Định dạng thời gian"
 always_on_date = "Ngày luôn bật"
@@ -1516,3 +1542,26 @@ auto_patch = "Tự vá sau khi cài đặt"
 auto_patch_note = "Sau khi bản cập nhật được ghi, vá image boot của slot mới bằng root đã cài trước khi khởi động lại."
 none = "Tắt"
 other_root = "Hãy khôi phục image boot của trình quản lý root kia trước; cả hai không thể cùng tồn tại."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Chỉ đổi màu; bố cục giữ nguyên."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

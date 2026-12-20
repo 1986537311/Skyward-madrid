@@ -44,6 +44,12 @@ pub enum Switch {
     AvbVerity,
     /// Write the bootloader's verification on the AVB page.
     AvbVerification,
+    /// Take the theme the installed system's dark mode asks for.
+    FollowSystem,
+    /// The pages are light by day and dark by night, by the clock.
+    NightTheme,
+    /// Dark now or light now, from the quick panel.
+    Dark,
     /// Keep the time zone the installed system is set to.
     SystemTimeZone,
     /// Fetch the latest KernelSU release for the next install.
@@ -399,7 +405,13 @@ impl App {
         }
         let before = self.offsets();
         self.state.now = minute;
-        if matches!(self.screen(), Screen::TimeZone | Screen::TimeZones(_)) && self.offsets() != before {
+        // At night's edge the pages change colours, so they are drawn again.
+        let dark = self.theme_kind().dark();
+        let recolored = self.state.dark != dark;
+        if recolored {
+            self.state.dark = dark;
+        }
+        if (matches!(self.screen(), Screen::TimeZone | Screen::TimeZones(_)) && self.offsets() != before) || recolored {
             self.refresh();
         }
     }

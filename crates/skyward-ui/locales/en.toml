@@ -667,12 +667,20 @@ wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
 
+appearance = "Theme"
 [home]
 # Under the word that the second system did not start.
 tap_to_see_why = "Tap to see why"
 no_second_system = "No second system"
 
 # What the settings page says beside its Skyward update entry.
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Flashlight"
+dark = "Dark"
+
 [skyward_update]
 updating = "Updating"
 updated = "Updated"
@@ -693,6 +701,7 @@ from_github = "The new version is downloaded from GitHub and goes into the recov
 both_slots = "The new version goes into the recovery partition of the slot that starts next, and into the other slot's where it holds Skyward."
 reboot_to_use = "Once updated, reboot to recovery to use the new version."
 
+
 [settings]
 light_mode = "Light mode"
 dark_mode = "Dark mode"
@@ -708,6 +717,7 @@ debugging = "Debugging"
 about = "About"
 
 # Where the phone can restart to.
+interface = "Interface"
 [reboot]
 to = "Reboot to"
 next_boot = "Next boot"
@@ -753,6 +763,8 @@ voltage = "Voltage"
 internal_storage = "Internal storage"
 free_of = "{free} free of {total}"
 total_unmounted = "{total} in all · data partition not mounted"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Decrypt the data partition"
@@ -875,6 +887,13 @@ reason = "Reason"
 package = "Package"
 
 # An install that waits to be confirmed.
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "All data has to be wiped"
 version_resets_with_cache = "Installing {v} then empties the data partition, apps, accounts, settings and internal storage included, and formats the metadata and cache partitions."
@@ -961,6 +980,9 @@ stays = "The system and installed updates stay. The phone has to be set up again
 note = "Wiping app data or app caches needs the data partition decrypted first. What is wiped can't be brought back."
 
 # Exactly what each choice of the wipe page erases.
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, and Android/data and Android/media in internal storage. Apps go back to how they were first installed"
 media = "/data/media: the photos, videos and files in /sdcard"
@@ -1049,6 +1071,7 @@ verify_note = "Checks the backup's files are whole"
 note = "Backups go in the Skyward/backups folder, named by when they began."
 
 # The restore page: the backups found, and one of them.
+selected = "{count} partitions selected"
 [restore]
 backups = "Backups"
 none = "No backups"
@@ -1184,6 +1207,8 @@ folder_info = "Folder info"
 rename_note = "A name can't hold “/”. Tap Done to save it."
 
 # A file's size as the list writes it, and to the byte.
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 one = "{size} ({n} byte)"
 other = "{size} ({n} bytes)"
@@ -1560,6 +1585,7 @@ usb_drive_format = "Use a USB drive formatted as FAT32 or exFAT. {why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Time format"
 always_on_date = "Always-on date"
@@ -1682,3 +1708,26 @@ auto_patch = "Auto-patch after install"
 auto_patch_note = "After an update is written, patch the new slot's boot image with the installed root before you restart."
 none = "Off"
 other_root = "Restore the other root manager's boot image first; both cannot stay installed."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Only the colours change; the pages keep their layout."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

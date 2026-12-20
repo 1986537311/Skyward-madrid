@@ -591,9 +591,17 @@ wipe = "Cancella dati"
 relabel = "Correggi contesti SELinux"
 filesystems = "File system"
 
+appearance = "Tema"
 [home]
 tap_to_see_why = "Tocca per vedere il motivo"
 no_second_system = "Nessun secondo sistema"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Torcia"
+dark = "Dark"
 
 [skyward_update]
 updating = "Aggiornamento in corso"
@@ -615,6 +623,7 @@ from_github = "La nuova versione viene scaricata da GitHub e scritta nelle parti
 both_slots = "La nuova versione viene scritta nella partizione recovery dello slot del prossimo avvio, e in quella dell'altro slot se contiene Skyward."
 reboot_to_use = "Dopo l'aggiornamento, riavvia in recovery per usare la nuova versione."
 
+
 [settings]
 light_mode = "Modalità chiara"
 dark_mode = "Modalità scura"
@@ -629,6 +638,7 @@ file_transfer_note = "Se attivo, un computer può gestire i file nella memoria i
 debugging = "Debug"
 about = "Informazioni"
 
+interface = "Interface"
 [reboot]
 to = "Riavvia in"
 next_boot = "Prossimo avvio"
@@ -671,6 +681,8 @@ voltage = "Tensione"
 internal_storage = "Memoria interna"
 free_of = "{free} liberi su {total}"
 total_unmounted = "{total} in totale · partizione data non montata"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Decripta la partizione data"
@@ -780,6 +792,13 @@ more_commands = "Puoi inviare altri comandi dal computer."
 reason = "Motivo"
 package = "Pacchetto"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "Vanno cancellati tutti i dati"
 version_resets_with_cache = "L'installazione di {v} svuota poi la partizione data, comprese app, account, impostazioni e memoria interna, e formatta le partizioni metadata e cache."
@@ -856,6 +875,9 @@ everything = "Tutto"
 stays = "Il sistema e gli aggiornamenti installati restano. Dopo, il telefono va configurato di nuovo."
 note = "Per cancellare i dati o le cache delle app, la partizione data va prima decriptata. Ciò che viene cancellato non può essere recuperato."
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, e Android/data e Android/media nella memoria interna. Le app tornano com'erano appena installate"
 media = "/data/media: le foto, i video e i file in /sdcard"
@@ -933,6 +955,7 @@ verify = "Verifica al termine"
 verify_note = "Controlla che i file del backup siano integri"
 note = "I backup vanno nella cartella Skyward/backups e prendono il nome dal momento in cui sono iniziati."
 
+selected = "{count} partitions selected"
 [restore]
 backups = "Backup"
 none = "Nessun backup"
@@ -1056,6 +1079,8 @@ file_info = "Info sul file"
 folder_info = "Info sulla cartella"
 rename_note = "Un nome non può contenere “/”. Tocca Fine per salvarlo."
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 one = "{size} ({n} byte)"
 many = "{size} ({n} byte)"
@@ -1401,6 +1426,7 @@ usb_drive_format = "Usa un'unità USB formattata in FAT32 o exFAT. {why}"
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Formato ora"
 always_on_date = "Appuntamento sempre attivo"
@@ -1523,3 +1549,26 @@ auto_patch = "Patch automatico dopo l'installazione"
 auto_patch_note = "Dopo aver scritto un aggiornamento, applica la patch all'immagine boot del nuovo slot con il root installato prima di riavviare."
 none = "Disattivato"
 other_root = "Ripristina prima l'immagine boot dell'altro gestore root; i due non possono coesistere."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Cambiano solo i colori; il layout resta."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

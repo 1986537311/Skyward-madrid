@@ -295,6 +295,10 @@ impl App {
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
+        if self.shade > 0.0 && !self.split_active() {
+            let cx = Ctx { t: &t, f, info, state: &self.state, term: self.term.as_ref(), band: None };
+            self.shade_hits = crate::pages::shade(&cx, out, self.shade, clock);
+        }
         if let Some((text, at, until)) = &self.toast {
             let (level, rise) = toast_motion(*at, *until, now);
             widgets::toast(out, &t, f, text, level, rise);
@@ -329,10 +333,17 @@ impl App {
         if let Some((which, track)) = self.knob.take() {
             self.paint_knob(&t, f, which, track);
         }
-        let title = self.frame.as_ref().expect("rendered above").title;
-        let key = (title, self.state.dark);
+        let (title, tools) = {
+            let frame = self.frame.as_ref().expect("rendered above");
+            (frame.title, frame.tools.len())
+        };
+        let key = (title, self.state.dark, tools);
         if self.titles.as_ref().is_none_or(|(k, _, _)| *k != key) {
-            self.titles = Some((key, Blurs::new(widgets::big_title(&t, f, title)), Blurs::new(widgets::small_title(&t, f, title))));
+            self.titles = Some((
+                key,
+                Blurs::new(widgets::big_title(&t, f, title)),
+                Blurs::new(widgets::small_title(&t, f, title, tools)),
+            ));
         }
         if let Some(fold) = self.frame.as_ref().and_then(|fr| fr.fold) {
             let key = (fold.hint, self.state.dark);

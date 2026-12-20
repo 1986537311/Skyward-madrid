@@ -12,6 +12,16 @@ pub struct State {
     /// start, where otherwise it is the one the system names.
     pub language_chosen: bool,
     pub dark: bool,
+    /// Which theme the pages are drawn in.
+    pub theme: crate::theme::Kind,
+    /// Whether the theme follows the installed system's dark mode, and
+    /// what that mode is where it has been read.
+    pub follow_system: bool,
+    pub system_dark: Option<bool>,
+    /// The colour chosen for the accent, or the theme's own.
+    pub accent: crate::theme::Accent,
+    /// The pages are light by day and dark by night, by the clock.
+    pub night_theme: bool,
     pub brightness: f32,
     /// How long the screen stays on with nothing touched, by its place in
     /// [`SCREEN_OFF`].
@@ -79,6 +89,8 @@ pub struct State {
     /// the chosen root manager.
     pub auto_root: AutoRoot,
     pub vibrate: bool,
+    /// The torch LED is lit from the quick panel.
+    pub torch: bool,
     /// How strongly the motor taps, from 0 at the slider's left end to 1
     /// at its right.
     pub vibration: f32,
@@ -204,6 +216,12 @@ pub struct State {
     /// The entry picked to copy or move, while a folder for it is looked
     /// for.
     pub clip: Option<Clip>,
+    /// Whether the file manager is picking entries, and the name of the one
+    /// it picked.
+    pub selecting: bool,
+    pub ticked: Vec<String>,
+    /// The file picked on the install page, by name, to be installed.
+    pub chosen: Option<String>,
     /// What is typed as an entry's new name, and whether the file manager's
     /// new-folder dialog is up over it, and how far it still has to rise.
     pub new_name: String,
@@ -273,6 +291,11 @@ impl Default for State {
             lang: Lang::Hans,
             language_chosen: false,
             dark: false,
+            theme: crate::theme::Kind::Obsidian,
+            follow_system: false,
+            system_dark: None,
+            accent: crate::theme::Accent::Theme,
+            night_theme: false,
             brightness: SLIDER_START,
             // Two minutes.
             screen_off: 3,
@@ -305,6 +328,7 @@ impl Default for State {
             module_at: None,
             auto_root: AutoRoot::None,
             vibrate: true,
+            torch: false,
             vibration: SLIDER_START,
             file_transfer: true,
             file_serve: false,
@@ -361,6 +385,9 @@ impl Default for State {
             erase: Erase::default(),
             asked: Asked::default(),
             clip: None,
+            selecting: false,
+            ticked: Vec::new(),
+            chosen: None,
             new_name: String::new(),
             new_folder_cursor: 0,
             new_folder: false,

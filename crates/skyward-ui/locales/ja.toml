@@ -581,9 +581,17 @@ wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
 
+appearance = "テーマ"
 [home]
 tap_to_see_why = "タップして原因を表示"
 no_second_system = "セカンドシステムなし"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "ライト"
+dark = "Dark"
 
 [skyward_update]
 updating = "アップデート中"
@@ -605,6 +613,7 @@ from_github = "新しいバージョンは GitHub からダウンロードされ
 both_slots = "新しいバージョンは、次回起動するスロットの recovery パーティションに書き込まれます。もう一方のスロットに Skyward がある場合は、そちらにも書き込まれます。"
 reboot_to_use = "アップデート後、リカバリモードへ再起動すると新しいバージョンを使用できます。"
 
+
 [settings]
 light_mode = "ライトモード"
 dark_mode = "ダークモード"
@@ -619,6 +628,7 @@ file_transfer_note = "オンにすると、内部ストレージの復号後に�
 debugging = "デバッグ"
 about = "情報"
 
+interface = "Interface"
 [reboot]
 to = "再起動先"
 next_boot = "次回の起動"
@@ -661,6 +671,8 @@ voltage = "電圧"
 internal_storage = "内部ストレージ"
 free_of = "空き {free} / 合計 {total}"
 total_unmounted = "合計 {total} · data パーティション未マウント"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "data パーティションを復号"
@@ -770,6 +782,13 @@ more_commands = "パソコンから続けてコマンドを送信できます。
 reason = "理由"
 package = "パッケージ"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "すべてのデータの消去が必要です"
 version_resets_with_cache = "{v} のインストール後、アプリ、アカウント、設定、内部ストレージを含む data パーティションを空にし、metadata パーティションと cache パーティションをフォーマットします。"
@@ -846,6 +865,9 @@ everything = "すべての内容"
 stays = "システムとインストール済みのアップデートは残ります。消去後はデバイスの再設定が必要です。"
 note = "アプリのデータやアプリのキャッシュを消去するには、先に data パーティションの復号が必要です。消去した内容は元に戻せません。"
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data、/data/user、/data/user_de と、内部ストレージの Android/data、Android/media。アプリは初回インストール時の状態に戻ります"
 media = "/data/media（/sdcard 内の写真、動画、ファイル）"
@@ -921,6 +943,7 @@ verify = "完了後に検証"
 verify_note = "バックアップのファイルが完全か確認します"
 note = "バックアップは Skyward/backups フォルダに、開始日時を名前にして保存されます。"
 
+selected = "{count} partitions selected"
 [restore]
 backups = "バックアップ"
 none = "バックアップなし"
@@ -1044,6 +1067,8 @@ file_info = "ファイル情報"
 folder_info = "フォルダ情報"
 rename_note = "名前に「/」は使えません。「完了」をタップして保存します。"
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 other = "{size}（{n} バイト）"
 
@@ -1387,6 +1412,7 @@ usb_drive_format = "FAT32 または exFAT でフォーマットした USB ドラ
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "時刻形式"
 always_on_date = "常にデート"
@@ -1509,3 +1535,26 @@ auto_patch = "インストール後に自動パッチ"
 auto_patch_note = "更新の書き込み後、再起動する前に新しいスロットの boot イメージをインストール済みの root でパッチします。"
 none = "オフ"
 other_root = "先にもう一方の root マネージャーの boot イメージを復元してください。両方は共存できません。"
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "色だけが変わり、レイアウトはそのままです。"
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"

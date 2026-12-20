@@ -43,8 +43,8 @@ pub enum FileOp {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
     pub op: FileOp,
-    /// Where the entry is.
-    pub path: String,
+    /// Where each entry is, in the order the folder lists them.
+    pub paths: Vec<String>,
 }
 
 /// What to do with an entry of the same name already where one goes.
@@ -61,9 +61,18 @@ pub enum ClashChoice {
 /// Work on files as its page shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileTask {
-    Copy { path: String, into: String },
-    Move { path: String, into: String },
-    Delete { path: String },
+    Copy { paths: Vec<String>, into: String },
+    Move { paths: Vec<String>, into: String },
+    Delete { paths: Vec<String> },
+}
+
+impl FileTask {
+    /// Where each entry the work covers is.
+    pub fn paths(&self) -> &[String] {
+        match self {
+            FileTask::Copy { paths, .. } | FileTask::Move { paths, .. } | FileTask::Delete { paths } => paths,
+        }
+    }
 }
 
 /// How work on files ended.
@@ -324,8 +333,8 @@ impl App {
 
     /// Names are taken in `into` where a copy or move of `path` goes: what
     /// to do with them is the user's to choose.
-    pub fn file_clash(&mut self, op: FileOp, path: String, into: String, taken: Vec<String>) {
-        self.state.clash = Some((Clip { op, path }, into, taken));
+    pub fn file_clash(&mut self, op: FileOp, paths: Vec<String>, into: String, taken: Vec<String>) {
+        self.state.clash = Some((Clip { op, paths }, into, taken));
         self.open(Screen::Clash);
     }
 
@@ -335,10 +344,13 @@ impl App {
         if matches!(task, FileTask::Copy { .. } | FileTask::Move { .. }) {
             self.state.clip = None;
         }
+        // The entries ticked are the work's now.
+        self.state.selecting = false;
+        self.state.ticked.clear();
         self.state.job = Some(FileJob { task, progress: None, outcome: None, stopping: false });
-        // The work's page takes the place of the entry's page, sliding in
-        // over it.
-        if self.screen() == Screen::FileInfo {
+        // The work's page takes the place of the page that asked, sliding
+        // in over it.
+        if matches!(self.screen(), Screen::FileInfo | Screen::DeleteEntries) {
             self.leave(false);
             self.state.file = None;
             self.state.asking_delete = false;
@@ -925,7 +937,7 @@ mod tests {
         app.compose(&mut c, &f, &i, "12:00", 0);
         app.file_job_ended(JobEnd::Stopped, 0);
         app.compose(&mut c, &f, &i, "12:00", 16);
-        assert_eq!(app.titles.as_ref().map(|((title, _), _, _)| *title), Some("复制未完成"));
+        assert_eq!(app.titles.as_ref().map(|((title, ..), _, _)| *title), Some("复制未完成"));
     }
 
     #[test]

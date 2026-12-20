@@ -596,9 +596,17 @@ wipe = "Очищення даних"
 relabel = "Виправлення контекстів SELinux"
 filesystems = "Файлові системи"
 
+appearance = "Тема"
 [home]
 tap_to_see_why = "Торкніться, щоб побачити причину"
 no_second_system = "Другої системи немає"
+
+tile_install = "Flash a zip package"
+tile_backup = "Partitions and data"
+tile_restore = "Restore from a backup"
+tile_reboot = "System / recovery"
+torch = "Ліхтарик"
+dark = "Dark"
 
 [skyward_update]
 updating = "Оновлюється"
@@ -620,6 +628,7 @@ from_github = "Нова версія завантажується з GitHub і �
 both_slots = "Нова версія записується в розділ recovery слота, що запуститься наступним, а також в розділ recovery іншого слота, якщо там є Skyward."
 reboot_to_use = "Після оновлення перезапустіть телефон у режим відновлення, щоб користуватися новою версією."
 
+
 [settings]
 light_mode = "Світла тема"
 dark_mode = "Темна тема"
@@ -634,6 +643,7 @@ file_transfer_note = "Коли ввімкнено, комп’ютер може 
 debugging = "Налагодження"
 about = "Відомості"
 
+interface = "Interface"
 [reboot]
 to = "Перезапустити в"
 next_boot = "Наступний запуск"
@@ -676,6 +686,8 @@ voltage = "Напруга"
 internal_storage = "Внутрішня пам’ять"
 free_of = "Вільно {free} з {total}"
 total_unmounted = "Усього {total} · розділ data не змонтовано"
+cpu_temperature = "CPU temperature"
+wifi_temperature = "Wi-Fi temperature"
 
 [decrypt]
 data_partition = "Розшифрувати розділ data"
@@ -785,6 +797,13 @@ more_commands = "З комп’ютера можна надсилати інші
 reason = "Причина"
 package = "Пакет"
 
+power_title = "Don't power off"
+power_one = "Losing power while a partition is written leaves a boot that won't start."
+power_two = "What is written doesn't roll back on its own."
+step_check = "Check the package"
+step_write = "Write partitions"
+step_verify = "Verify"
+step_done = "Done"
 [installing.confirm]
 wipe_needed = "Потрібно очистити всі дані"
 version_resets_with_cache = "Після встановлення версії {v} буде спорожнено розділ data, зокрема додатки, облікові записи, налаштування та внутрішню пам’ять, і відформатовано розділи metadata та cache."
@@ -861,6 +880,9 @@ everything = "Усе"
 stays = "Система та встановлені оновлення залишаються. Після цього телефон доведеться налаштувати заново."
 note = "Щоб очистити дані додатків або кеш додатків, спершу потрібно розшифрувати розділ data. Очищене не можна повернути."
 
+danger_title = "This erases all user data"
+danger_one = "Photos, apps and files go for good."
+danger_two = "Backed-up partitions stay as they are."
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, а також Android/data та Android/media у внутрішній пам’яті. Додатки повертаються до стану одразу після встановлення"
 media = "/data/media: фото, відео та файли в /sdcard"
@@ -939,6 +961,7 @@ verify = "Перевіряти наприкінці"
 verify_note = "Перевіряє цілісність файлів резервної копії"
 note = "Резервні копії зберігаються в папці Skyward/backups і називаються за часом початку копіювання."
 
+selected = "{count} partitions selected"
 [restore]
 backups = "Резервні копії"
 none = "Резервних копій немає"
@@ -1062,6 +1085,8 @@ file_info = "Відомості про файл"
 folder_info = "Відомості про папку"
 rename_note = "Назва не може містити «/». Торкніться «Готово», щоб зберегти її."
 
+more = "More"
+ask_delete_ticked = "Delete the entries ticked? Folders go with all they hold. This can't be undone."
 [files.size]
 one = "{size} ({n} байт)"
 few = "{size} ({n} байти)"
@@ -1408,6 +1433,7 @@ usb_drive_format = "Використовуйте USB-накопичувач, в�
 
 # This fork's own pages: always-on settings, file sorting, AVB,
 # the output page and the install options.
+start = "Install"
 [local]
 time_format = "Формат часу"
 always_on_date = "Завжди на побаченні"
@@ -1530,3 +1556,26 @@ auto_patch = "Автопатч після встановлення"
 auto_patch_note = "Після запису оновлення пропатчити boot-образ нового слота встановленим root до перезавантаження."
 none = "Вимкнено"
 other_root = "Спершу відновіть завантажувальний образ іншого root-менеджера; вони не можуть співіснувати."
+
+[theme]
+obsidian = "Obsidian"
+graphite = "Graphite"
+midnight = "Midnight"
+dawn = "Dawn"
+note = "Змінюються лише кольори; верстка лишається."
+
+obsidian_note = "Black ground, green accent"
+graphite_note = "Deep grey, blue accent"
+midnight_note = "Pure black, orange accent"
+dawn_note = "Light ground, indigo accent"
+follow = "Follow system"
+follow_note = "Takes the installed system's dark mode."
+accent = "Accent colour"
+accent_note = "The colour chosen colours switches, sliders and highlights. Picking a theme again brings its own accent back."
+night = "Dark at night"
+night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zone."
+
+[about]
+system = "System"
+battery = "Battery"
+battery_storage = "Battery and storage"
