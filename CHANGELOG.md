@@ -12,9 +12,9 @@
 
 ---
 
-## 2026-12-24 候选：副屏状态显示与槽位安全保护
+## 2026-12-24 更新：副屏状态显示与槽位安全保护
 
-> 状态：源码编译通过、镜像结构与 AVB 校验通过；**尚未在真机上启动验证，未刷机**。
+> 状态：已编译并在 CN `OS4.0.36.0.XEOCNXM` / A 槽上机验证。镜像已刷入 `vendor_boot_a`，Skyward 正常启动，副屏点亮并正常显示 Skyward、时钟、电量；验证时 `/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均为 `enabled`、`connected`、`On`。槽位拦截逻辑已通过编译，但未实际触发不可启动槽位切换测试。
 
 ### 副屏状态显示
 
@@ -36,8 +36,8 @@
 ### 来源与许可
 
 - 副屏与槽位保护的思路参考上游 PR #127（Lafnaps），但代码为本分支按 0.5.2 API 独立实现，未复制其 AGPL 代码；本仓库保持 GPL-3.0-or-later
-- 候选镜像：`work/vendor_boot_skyward_036_rear.img`
-- 候选镜像 SHA-256：`c8fb2cf2075ff6c0863584064c331d28df40fd1b7e720d51b062a391abef7157`
+- 上机镜像：`work/vendor_boot_skyward_036_rear.img`
+- 上机镜像 SHA-256：`c8fb2cf2075ff6c0863584064c331d28df40fd1b7e720d51b062a391abef7157`
 - skyward 二进制 SHA-256：`b995beeedb50feb09265eb9efb7a4a61ea1ae4f8d8f7b16e09269b86bc22923b`
 
 ---
