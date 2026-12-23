@@ -1,11 +1,10 @@
-use crate::app::{Action, Dialog, FileKind, FileRow, Hit, Pinned, Rows, Screen};
+use crate::app::{Action, FileKind, FileRow, Hit, Pinned, Rows, Screen};
 use crate::canvas::Canvas;
 use crate::color::{mix, Rgba};
 use crate::fmt;
 use crate::font::{Face, Fonts};
 use crate::geom::Rect;
 use crate::lang::Lang;
-use crate::texts;
 use crate::theme::Theme;
 use crate::widgets;
 use jiff::tz::TimeZone;
@@ -41,6 +40,8 @@ const ICON_DP: f32 = 40.0;
 const TEXT_X_DP: f32 = 84.0;
 /// Room the text leaves at the right, for the chevron's column.
 const TEXT_RIGHT_DP: f32 = 65.7;
+/// How wide an entry's tick is, which ends at the right margin.
+const TICK_DP: f32 = 24.0;
 const NAME_DP: f32 = 16.9;
 /// The top of a name's ink in its row.
 const NAME_TOP_DP: f32 = 19.0;
@@ -264,9 +265,11 @@ pub fn rows_at(
 
 /// Entry `e`'s row over the whole of `c`, sized for it: its icon, its name
 /// on up to two lines, the line under it in `l` with dates told against
-/// `now` in `zone`, and a chevron for what opens as a folder.
+/// `now` in `zone`, and a chevron for what opens as a folder. While the
+/// list has its entries ticked, the row ends in the entry's tick, on or
+/// off as `ticked` says, in place of the chevron.
 #[allow(clippy::too_many_arguments)]
-pub fn row(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, e: &FileRow, now: i64, zone: &TimeZone) {
+pub fn row(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, e: &FileRow, now: i64, zone: &TimeZone, ticked: Option<bool>) {
     let m = &t.m;
     let p = palette(t);
     c.clear(p.page);
@@ -290,8 +293,10 @@ pub fn row(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang, e: &FileRow, now: i64,
     }
     let base = m.dp(LINE_BASE_DP + NAME_LINE_DP * (lines.len() - 1) as f32);
     c.text(&f.value, &fmt::file_line(l, e, now, zone), x, base, m.dp(LINE_DP), p.line, Some(w));
-    if folder {
-        chevron(c, t, cy, p.chevron);
+    match ticked {
+        Some(on) => widgets::check_circle(c, t, m.w as f32 - side(t) - m.dp(TICK_DP) / 2.0, cy, on),
+        None if folder => chevron(c, t, cy, p.chevron),
+        None => {}
     }
 }
 
@@ -514,156 +519,6 @@ pub fn strip(t: &Theme, f: &Fonts, top: &str, folder: &str, skip: usize) -> Pinn
         x += w + step;
     }
     Pinned { canvas: c, top: m.dp(STRIP_TOP_DP), hits }
-}
-
-/// How wide the new-folder dialog's card is at most, and how tall it is.
-const DIALOG_MAX_W_DP: f32 = 420.0;
-const DIALOG_H_DP: f32 = 218.0;
-
-/// The new-folder dialog over the file manager: the page under it dimmed,
-/// a card centred above the keys, and the keys at the foot. It answers
-/// touches in the page's own coordinates.
-#[allow(clippy::too_many_arguments)]
-pub fn new_folder_dialog(
-    t: &Theme,
-    f: &Fonts,
-    l: Lang,
-    layer: widgets::Layer,
-    pressed: Option<widgets::Cap>,
-    rise: f32,
-    closing: bool,
-    selected: bool,
-    text: &str,
-    cursor: usize,
-) -> (Dialog, widgets::Caret) {
-    let m = &t.m;
-    let screen_w = m.w as f32;
-    let screen_h = m.h as f32;
-    let rise = rise.max(0.0);
-    let fade = if closing {
-        (1.0 - ((rise - 800.0) / 200.0).clamp(0.0, 1.0)).max(0.0)
-    } else {
-        (1.0 - rise / 1000.0).clamp(0.0, 1.0)
-    };
-    let mut c = Canvas::new(m.w, m.h);
-    c.fill_rect(0.0, 0.0, screen_w, screen_h, Rgba::rgb(0, 0, 0).with_alpha((96.0 * fade).round() as u8));
-    let rest_top = screen_h - widgets::keyboard_height(t);
-    let keyboard_top = rest_top + rise;
-    let card_w = m.dp(DIALOG_MAX_W_DP).min(screen_w - m.dp(32.0));
-    let card_h = m.dp(DIALOG_H_DP);
-    let card_x = (screen_w - card_w) / 2.0;
-    let rest_y = ((screen_h - card_h) / 2.0)
-        .min(rest_top - card_h - m.margin)
-        .max(m.margin);
-    let card_y = rest_y + rise * (screen_h - rest_y) / (screen_h - rest_top).max(1.0);
-    let radius = m.dp(24.0);
-    c.fill_rect(card_x + radius, card_y, card_w - radius * 2.0, card_h, t.pal.card);
-    c.fill_rect(card_x, card_y + radius, card_w, card_h - radius * 2.0, t.pal.card);
-    c.fill_round_rect(card_x, card_y, card_w, card_h, radius, t.pal.card);
-    c.text_center(
-        &f.heading,
-        l.pick(texts::files::NEW_FOLDER),
-        card_x + card_w / 2.0,
-        card_y + m.dp(38.0),
-        m.row_title_px,
-        t.pal.text,
-    );
-    let field_x = card_x + m.inner;
-    let field_w = card_w - m.inner * 2.0;
-    let field_top = card_y + m.dp(64.0);
-    let (_, caret, text_hits) = widgets::text_field_dialog(&mut c, t, f, field_x, field_w, field_top, text, selected, cursor);
-    c.stroke_round_rect(
-        field_x,
-        field_top,
-        field_w,
-        m.dp(56.0),
-        m.card_radius,
-        m.dp(1.5),
-        t.pal.accent,
-    );
-    let (gap, bh) = (m.dp(12.0), m.dp(48.0));
-    let buttons_w = card_w - m.inner * 2.0;
-    let bw = (buttons_w - gap) / 2.0;
-    let bx = card_x + m.inner;
-    let by = card_y + card_h - bh - m.dp(18.0);
-    let cancel = Rect::new(bx, by, bw, bh);
-    let confirm = Rect::new(bx + bw + gap, by, bw, bh);
-    c.fill_round_rect(
-        cancel.x,
-        cancel.y,
-        cancel.w,
-        cancel.h,
-        bh / 2.0,
-        t.pal.track,
-    );
-    c.text_center_in(
-        &f.heading,
-        l.pick(texts::common::CANCEL),
-        cancel.centre().0,
-        cancel.centre().1,
-        m.row_title_px,
-        t.pal.text,
-        cancel.w - m.dp(16.0),
-    );
-    c.fill_round_rect(
-        confirm.x,
-        confirm.y,
-        confirm.w,
-        confirm.h,
-        bh / 2.0,
-        t.pal.accent,
-    );
-    c.text_center_in(
-        &f.heading,
-        l.pick(texts::common::OK),
-        confirm.centre().0,
-        confirm.centre().1,
-        m.row_title_px,
-        Rgba::rgb(255, 255, 255),
-        confirm.w - m.dp(16.0),
-    );
-    let keys = widgets::keyboard(
-        &mut c,
-        t,
-        f,
-        l,
-        keyboard_top,
-        layer,
-        pressed,
-        l.pick(texts::common::OK),
-        false,
-    );
-    let mut hits = vec![
-        Hit {
-            rect: cancel,
-            action: Action::Back,
-        },
-        Hit {
-            rect: confirm,
-            action: Action::NewFolderConfirm,
-        },
-    ];
-    hits.extend(keys.into_iter().map(|(rect, cap)| Hit {
-        rect,
-        action: Action::Type(cap),
-    }));
-    hits.extend(text_hits.into_iter().map(|(rect, at)| Hit {
-        rect,
-        action: Action::MoveCaret(at),
-    }));
-    hits.push(Hit {
-        rect: Rect::new(card_x, card_y, card_w, card_h),
-        action: Action::Nothing,
-    });
-    hits.push(Hit {
-        rect: Rect::new(0.0, keyboard_top, screen_w, screen_h - keyboard_top),
-        action: Action::Nothing,
-    });
-    hits.push(Hit {
-        rect: Rect::new(0.0, 0.0, screen_w, screen_h),
-        action: Action::Back,
-    });
-    (Dialog { canvas: c, x: 0, y: 0, hits }, caret)
 }
 
 /// What the page says in place of the list, centred below the path, with

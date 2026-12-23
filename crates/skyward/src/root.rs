@@ -132,7 +132,7 @@ pub fn status(info: &skyward_info::DeviceInfo) -> Result<KernelSuStatus, String>
             target: targets.of(k.target.name()).into(),
         })
         .collect();
-    let default = skyward_root::default(info.android.as_deref(), &info.kernel)
+    let default = skyward_root::default(info.android.as_deref(), info.kernel.as_deref().unwrap_or(""))
         .and_then(|k| kmis.iter().position(|row| row.id == k.id));
     let record = fs::read_to_string(Path::new(ROOT_DIR).join(KERNELSU_MANIFEST)).ok();
     let installed = root_in_image(&KERNELSU_ENTRIES, info.slot)
@@ -251,7 +251,7 @@ pub fn auto_kmi(info: &skyward_info::DeviceInfo) -> Option<String> {
         .ok()
         .and_then(|text| field(&text, "kmi"))
         .filter(|id| skyward_root::find(id).is_some())
-        .or_else(|| skyward_root::default(info.android.as_deref(), &info.kernel).map(|k| k.id.to_string()))
+        .or_else(|| skyward_root::default(info.android.as_deref(), info.kernel.as_deref().unwrap_or("")).map(|k| k.id.to_string()))
 }
 
 /// The module the last install wrote, when it was one the user chose:
