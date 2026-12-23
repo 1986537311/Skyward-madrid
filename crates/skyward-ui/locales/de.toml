@@ -1292,6 +1292,7 @@ decrypt_to_back_up = "Vor dem Sichern der data-Partition oder des internen Speic
 decrypt_to_restore = "Vor dem Wiederherstellen der data-Partition oder des internen Speichers entschlüsseln"
 restore_once_made = "Die data-Partition wurde gelöscht. Starte das System einmal, damit sie neu angelegt wird, und stelle dann wieder her"
 slot_already_next = "Slot {slot} startet bereits als nächster"
+slot_unbootable = "Slot {slot} ist als nicht startfähig markiert und wurde nicht gewählt"
 slot_starts_next = "Slot {slot} startet als nächster"
 switch_failed = "Wechseln fehlgeschlagen: {why}"
 remove_failed = "Entfernen fehlgeschlagen: {why}"

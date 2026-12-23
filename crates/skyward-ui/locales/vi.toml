@@ -1292,6 +1292,7 @@ decrypt_to_back_up = "Hãy giải mã trước khi sao lưu phân vùng data ho�
 decrypt_to_restore = "Hãy giải mã trước khi khôi phục phân vùng data hoặc bộ nhớ trong"
 restore_once_made = "Phân vùng data đã bị xóa. Hãy khởi động hệ thống một lần để tạo lại, rồi khôi phục"
 slot_already_next = "Khe {slot} đã là khe khởi động lần tới"
+slot_unbootable = "Khe {slot} được đánh dấu là không thể khởi động nên không được chọn"
 slot_starts_next = "Khe {slot} sẽ khởi động lần tới"
 switch_failed = "Không chuyển được: {why}"
 remove_failed = "Không gỡ được: {why}"

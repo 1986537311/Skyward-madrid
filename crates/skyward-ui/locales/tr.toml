@@ -1292,6 +1292,7 @@ decrypt_to_back_up = "data bölümünü veya dahili depolamayı yedeklemek için
 decrypt_to_restore = "data bölümünü veya dahili depolamayı geri yüklemek için önce şifreyi çözün"
 restore_once_made = "data bölümü temizlendi. Yeniden oluşturulması için sistemi bir kez başlatın, sonra geri yükleyin"
 slot_already_next = "Sonraki açılışta zaten {slot} slotu başlayacak"
+slot_unbootable = "Slot {slot} başlatılamaz olarak işaretli olduğundan seçilmedi"
 slot_starts_next = "Sonraki açılışta {slot} slotu başlayacak"
 switch_failed = "Geçiş yapılamadı: {why}"
 remove_failed = "Kaldırılamadı: {why}"

@@ -1078,6 +1078,11 @@ fn set_slot(slot: skyward_vab::Slot) -> Result<skyward_vab::BootSlots, String> {
         skyward_systems::install::ensure_installed()?;
         let (binder, hardware) = (skyward_binder::driver::Binder::open()?, skyward_binder::driver::Binder::hardware()?);
         let control = skyward_vab::boot::BootControl::open(&binder, &hardware)?;
+        // Never leave the bootloader choosing a slot its boot control has
+        // marked unbootable: the next start would not find a system there.
+        let before = control.slots()?;
+        ensure!(before.active != slot, "slot {} already starts next", slot.letter());
+        ensure!(before.bootable[slot.number() as usize], "slot {} is marked unbootable, so it was not set active", slot.letter());
         control.set_active(slot)?;
         skyward_sys::kmsg(&format!("slot {} starts next", slot.letter()))?;
         control.slots()
@@ -1262,10 +1267,13 @@ struct Pages<'a> {
     inner: Option<(KmsSurface, Canvas, Backlight)>,
     cover_shut: bool,
     cover_broken: bool,
-    /// 0 while the phone's own screen shows the pages, 1 while the cover
-    /// does.
-    screen_which: usize,
-    keeper: Keeper,
+      /// 0 while the phone's own screen shows the pages, 1 while the cover
+      /// does.
+      screen_which: usize,
+      /// The rear status display of a Xiaomi 18 Pro Max, opened beside the
+      /// front screen where the phone has one.
+      rear: Option<crate::rear::Rear>,
+      keeper: Keeper,
     shown_clock: String,
     /// The page shown first, until it has been told it shows.
     arriving: Option<Incoming>,
@@ -1551,7 +1559,7 @@ impl<'a> Pages<'a> {
                 app.report(&format!("{e:#}"), monotonic_ms());
             }
         }
-        Ok(Pages {
+        let mut pages = Pages {
             cfg,
             programs,
             dump,
@@ -1570,9 +1578,10 @@ impl<'a> Pages<'a> {
             cover_light,
             inner: None,
             cover_shut: false,
-            cover_broken: false,
-            screen_which: 0,
-            keeper,
+              cover_broken: false,
+              screen_which: 0,
+              rear: None,
+              keeper,
             shown_clock: String::new(),
             arriving: Some(Incoming::Arrived),
             readings,
@@ -1626,7 +1635,14 @@ impl<'a> Pages<'a> {
             plugged: None,
             seen: None,
             drive_at: Instant::now(),
-        })
+        };
+        if cfg.device.codename == "madrid" {
+            match crate::rear::Rear::open(&pages.surface) {
+                Ok(rear) => pages.rear = Some(rear),
+                Err(e) => eprintln!("madrid rear display unavailable: {e:#}"),
+            }
+        }
+        Ok(pages)
     }
 
     /// Start the work the request in misc asks for, take up what an earlier
@@ -2115,14 +2131,21 @@ impl<'a> Pages<'a> {
             // controller following it stops drawing power.
             self.surface.rest()?;
             self.rested_at = Some(Instant::now());
-        } else if self.rested_at.is_some_and(|at| at.elapsed() >= REST) {
-            // Rested long enough, the display goes off: the panel and the
-            // display processor feeding it stop drawing power.
-            self.surface.turn_off()?;
-            self.rested_at = None;
-        }
-        Ok((panel.is_some(), shown))
-    }
+          } else if self.rested_at.is_some_and(|at| at.elapsed() >= REST) {
+              // Rested long enough, the display goes off: the panel and the
+              // display processor feeding it stop drawing power.
+              self.surface.turn_off()?;
+              self.rested_at = None;
+          }
+          if let Some(mut rear) = self.rear.take() {
+              let battery = self.info.battery.as_ref().map(|b| (b.level, b.charging()));
+              match rear.update(&mut self.surface, panel.is_some(), &self.shown_clock, battery, &self.fonts) {
+                  Ok(()) => self.rear = Some(rear),
+                  Err(e) => eprintln!("madrid rear display: {e:#}"),
+              }
+          }
+          Ok((panel.is_some(), shown))
+      }
 
     /// Wait until something the loop listens to has something, or the page
     /// is due to change; the phone is let sleep meanwhile where nothing

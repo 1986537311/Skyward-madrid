@@ -1306,6 +1306,7 @@ decrypt_to_back_up = "Odszyfruj przed utworzeniem kopii partycji data lub pamię
 decrypt_to_restore = "Odszyfruj przed przywróceniem partycji data lub pamięci wewnętrznej"
 restore_once_made = "Partycja data została wyczyszczona. Uruchom system raz, aby utworzył ją na nowo, a potem przywróć"
 slot_already_next = "Slot {slot} już uruchomi się jako następny"
+slot_unbootable = "Slot {slot} jest oznaczony jako nieuruchamialny, więc nie został wybrany"
 slot_starts_next = "Slot {slot} uruchomi się jako następny"
 switch_failed = "Nie udało się przełączyć: {why}"
 remove_failed = "Nie udało się usunąć: {why}"

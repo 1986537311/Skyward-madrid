@@ -1285,6 +1285,7 @@ decrypt_to_back_up = "備份 data 分割區或內部儲存空間需先完成「�
 decrypt_to_restore = "還原 data 分割區或內部儲存空間需先完成「解密」"
 restore_once_made = "data 分割區已清除，需先啟動一次系統，重新建立後再還原"
 slot_already_next = "下次已從槽位 {slot} 啟動"
+slot_unbootable = "槽位 {slot} 已被標記為無法啟動，未切換"
 slot_starts_next = "下次將從槽位 {slot} 啟動"
 switch_failed = "切換失敗：{why}"
 remove_failed = "刪除失敗：{why}"

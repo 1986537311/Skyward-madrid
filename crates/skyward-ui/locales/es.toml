@@ -1299,6 +1299,7 @@ decrypt_to_back_up = "Descifra antes de hacer copia de la partición data o del 
 decrypt_to_restore = "Descifra antes de restaurar la partición data o el almacenamiento interno"
 restore_once_made = "La partición data se borró. Inicia el sistema una vez para que se cree de nuevo y luego restaura"
 slot_already_next = "La ranura {slot} ya es la del próximo arranque"
+slot_unbootable = "La ranura {slot} está marcada como no arrancable, así que no se eligió"
 slot_starts_next = "El próximo arranque será desde la ranura {slot}"
 switch_failed = "No se pudo cambiar: {why}"
 remove_failed = "No se pudo quitar: {why}"

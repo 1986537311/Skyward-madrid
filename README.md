@@ -8,7 +8,7 @@ Skyward is a recovery written in Rust, from scratch.
 
 > **Fork note (madrid, OS4.0.36.0.XEOCNXM)**
 >
-> This tree is a modified fork of [Skyward](https://github.com/kirklin/skyward) 0.5.2, with Root management from [Kinaxie/skyward](https://github.com/Kinaxie/skyward). It is adapted to the Xiaomi 18 Pro Max (madrid) and changes the interface, pull-down quick panel, file manager, themes, system readings, Root detection and build information. See [CHANGELOG.md](CHANGELOG.md) (Chinese) for the full list.
+> This tree is a modified fork of [Skyward](https://github.com/kirklin/skyward) 0.5.2, with Root management from [Kinaxie/skyward](https://github.com/Kinaxie/skyward). It is adapted to the Xiaomi 18 Pro Max (madrid) and changes the interface, pull-down quick panel, file manager, themes, system readings, Root detection, build information, the rear-panel status display and slot switching guards. See [CHANGELOG.md](CHANGELOG.md) (Chinese) for the full list.
 >
 > Built by 酷安众泰集团门卫大爷. Licensed under GPL-3.0-or-later, as the base project. No stock firmware is included.
 

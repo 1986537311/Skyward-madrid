@@ -1299,6 +1299,7 @@ decrypt_to_back_up = "Déchiffrez avant de sauvegarder la partition data ou le s
 decrypt_to_restore = "Déchiffrez avant de restaurer la partition data ou le stockage interne"
 restore_once_made = "La partition data a été effacée. Démarrez le système une fois pour la recréer, puis restaurez"
 slot_already_next = "Le slot {slot} est déjà le prochain"
+slot_unbootable = "Le slot {slot} est marqué comme non amorçable ; il n'a pas été choisi"
 slot_starts_next = "Prochain démarrage sur le slot {slot}"
 switch_failed = "Impossible de basculer\u00A0: {why}"
 remove_failed = "Impossible de supprimer\u00A0: {why}"

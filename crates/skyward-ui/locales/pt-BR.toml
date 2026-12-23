@@ -1299,6 +1299,7 @@ decrypt_to_back_up = "Descriptografe antes de fazer backup da partição data ou
 decrypt_to_restore = "Descriptografe antes de restaurar a partição data ou o armazenamento interno"
 restore_once_made = "A partição data foi limpa. Inicie o sistema uma vez para recriá-la e depois restaure"
 slot_already_next = "O slot {slot} já é o próximo a iniciar"
+slot_unbootable = "O slot {slot} está marcado como não inicializável, então não foi escolhido"
 slot_starts_next = "O slot {slot} será o próximo a iniciar"
 switch_failed = "Falha ao trocar: {why}"
 remove_failed = "Falha ao remover: {why}"

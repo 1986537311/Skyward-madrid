@@ -1445,6 +1445,7 @@ decrypt_to_restore = "Decrypt before restoring the data partition or internal st
 # next starts.
 restore_once_made = "The data partition was wiped. Start the system once to make it anew, then restore"
 slot_already_next = "Slot {slot} already starts next"
+slot_unbootable = "Slot {slot} is marked unbootable, so it was not chosen"
 slot_starts_next = "Slot {slot} starts next"
 switch_failed = "Couldn't switch: {why}"
 remove_failed = "Couldn't remove: {why}"

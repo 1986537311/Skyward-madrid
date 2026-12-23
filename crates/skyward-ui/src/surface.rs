@@ -501,6 +501,10 @@ pub mod kms {
         back: usize,
         /// A frame was committed whose flip has not come yet.
         flipping: bool,
+        /// A second display sharing this one's card, such as the rear panel
+        /// of the Xiaomi 18 Pro Max. Its commits wait for completion and ask
+        /// for no flip events, which would share a queue with this screen's.
+        quiet: bool,
         /// The planes showing the buffer, one per layer mixer, with their
         /// FB_ID properties.
         planes: Vec<(plane::Handle, property::Handle)>,
@@ -542,7 +546,7 @@ pub mod kms {
         /// from the lowest connector: 0 is the screen the phone shows the
         /// pages on, 1 the cover of a phone that folds.
         pub fn open_panel(path: &str, which: usize) -> Result<Self> {
-            Self::open_panel_on(open_card(path)?, which)
+            Self::open_panel_on(open_card(path)?, which, false)
         }
 
         /// The `which`-th built-in panel driven through the display card
@@ -551,10 +555,20 @@ pub mod kms {
         /// shares that file rather than opening the card again, which
         /// would leave it without the master and its commits refused.
         pub fn open_again(&self, which: usize) -> Result<Self> {
-            Self::open_panel_on(dup_card(&self.card)?, which)
+            Self::open_panel_on(dup_card(&self.card)?, which, false)
         }
 
-        fn open_panel_on(card: Card, which: usize) -> Result<Self> {
+        /// A second built-in panel shown beside this one. The rear panel of
+        /// the Xiaomi 18 Pro Max (madrid) is such a display: it stays lit as a
+        /// status screen while the pages remain on the front panel. Unlike
+        /// the cover display opened by `open_again`, this one is not a
+        /// replacement for the pages, and commits to it block without flip
+        /// events so they cannot be mistaken for this screen's flips.
+        pub fn open_secondary(&self, which: usize) -> Result<Self> {
+            Self::open_panel_on(dup_card(&self.card)?, which, true)
+        }
+
+        fn open_panel_on(card: Card, which: usize, quiet: bool) -> Result<Self> {
             let res = card.resource_handles().context("read KMS resources")?;
 
             let mut panels = Vec::new();
@@ -600,11 +614,19 @@ pub mod kms {
                     busy.push(crtc);
                 }
             }
-            let current = match conn.current_encoder() {
-                Some(e) => card.get_encoder(e).context("read encoder")?.crtc(),
-                None => None,
-            };
-            let crtc = match current {
+              let current = match conn.current_encoder() {
+                  Some(e) => card.get_encoder(e).context("read encoder")?.crtc(),
+                  None => None,
+              };
+              // A second display must not take the CRTC the pages are on.
+              // The rear panel usually reports one of its own, but its
+              // encoder may still name the front's after a restart.
+              let current = if quiet {
+                  current.filter(|&c| !busy.contains(&u64::from(u32::from(c))))
+              } else {
+                  current
+              };
+              let crtc = match current {
                 Some(c) => c,
                 None => {
                     let mut found = None;
@@ -651,10 +673,15 @@ pub mod kms {
                 let info = card.get_plane(p).context("read plane")?;
                 let props = Props::read(&card, p)?;
                 let on_crtc = info.crtc() == Some(crtc);
-                if on_crtc {
-                    attached.push(p);
-                }
-                if props.value("type")? == PlaneType::Primary as u64 && res.filter_crtcs(info.possible_crtcs()).contains(&crtc) {
+                  if on_crtc {
+                      attached.push(p);
+                  }
+                  // Only a plane no other display is scanning out on may be
+                  // taken for the second display; the front's are in use.
+                  if quiet && info.crtc().is_some() && !on_crtc {
+                      continue;
+                  }
+                  if props.value("type")? == PlaneType::Primary as u64 && res.filter_crtcs(info.possible_crtcs()).contains(&crtc) {
                     candidates.push((p, info.formats().to_vec(), props, on_crtc));
                 }
             }
@@ -692,9 +719,12 @@ pub mod kms {
             let crtc_id = u64::from(u32::from(crtc));
             let mut req = atomic::AtomicModeReq::new();
             for &other in res.connectors().iter().filter(|&&c| c != conn.handle()) {
-                let props = Props::read(&card, other)?;
-                if props.value("CRTC_ID")? == crtc_id {
-                    req.add_property(other, props.handle("CRTC_ID")?, property::Value::CRTC(None));
+                  let props = Props::read(&card, other)?;
+                  if props.value("CRTC_ID")? == crtc_id {
+                      if quiet {
+                          return Err(anyhow!("a second display cannot take a CRTC that another connector scans out on"));
+                      }
+                      req.add_property(other, props.handle("CRTC_ID")?, property::Value::CRTC(None));
                 }
             }
             let crtc_props = Props::read(&card, crtc)?;
@@ -763,8 +793,12 @@ pub mod kms {
             }
             // The panel comes up in its preferred mode, then switches to the
             // fastest, as `to_fastest` says why.
-            commit(&card, req, AtomicCommitFlags::ALLOW_MODESET).context("set the panel mode")?;
-            let fastest = (mode.vrefresh() != preferred.vrefresh()).then_some(blob);
+              if quiet {
+                  card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, req).context("set the second display's mode")?;
+              } else {
+                  commit(&card, req, AtomicCommitFlags::ALLOW_MODESET).context("set the panel mode")?;
+              }
+              let fastest = (!quiet && mode.vrefresh() != preferred.vrefresh()).then_some(blob);
 
             let ids: Vec<u32> = planes.iter().map(|p| u32::from(p.0)).collect();
             let summary = format!(
@@ -786,9 +820,10 @@ pub mod kms {
             let s = KmsSurface {
                 card,
                 bufs,
-                back: 1,
-                flipping: false,
-                planes,
+                  back: 1,
+                  flipping: false,
+                  quiet,
+                  planes,
                 crtc,
                 active,
                 mode_id,
@@ -997,12 +1032,15 @@ pub mod kms {
                 flags |= AtomicCommitFlags::ALLOW_MODESET;
             }
             self.settle()?;
+            if self.quiet {
+                flags.remove(AtomicCommitFlags::NONBLOCK | AtomicCommitFlags::PAGE_FLIP_EVENT);
+            }
             self.card.atomic_commit(flags, req).context(if self.power == Power::On { "flip" } else { "turn the display on" })?;
             if self.power == Power::Off {
                 self.slow = self.fastest.is_some();
             }
             self.power = Power::On;
-            self.flipping = true;
+            self.flipping = !self.quiet;
             self.back = (self.back + 1) % self.bufs.len();
             Ok(())
         }

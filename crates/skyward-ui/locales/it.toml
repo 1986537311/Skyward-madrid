@@ -1299,6 +1299,7 @@ decrypt_to_back_up = "Decripta prima di fare il backup della partizione data o d
 decrypt_to_restore = "Decripta prima di ripristinare la partizione data o la memoria interna"
 restore_once_made = "La partizione data è stata cancellata. Avvia il sistema una volta per ricrearla, poi ripristina"
 slot_already_next = "Lo slot {slot} è già quello del prossimo avvio"
+slot_unbootable = "Lo slot {slot} è contrassegnato come non avviabile, quindi non è stato scelto"
 slot_starts_next = "Al prossimo avvio parte lo slot {slot}"
 switch_failed = "Impossibile cambiare: {why}"
 remove_failed = "Impossibile rimuovere: {why}"

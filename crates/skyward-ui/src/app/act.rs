@@ -1251,9 +1251,15 @@ impl App {
                 let (entry, _) = self.state.restore.as_ref().expect("the restore page shows a backup");
                 fx.push(Effect::DeleteBackup { place: entry.place, name: entry.name.clone() });
             }
-            Confirm::Slot => match (&self.state.boot_slots, self.state.next_slot) {
-                (Some(Ok(slots)), Some(pick)) if pick != slots.active => fx.push(Effect::SetSlot(pick)),
-                (Some(Ok(slots)), _) => self.say(&texts::toast::slot_already_next(l, slots.active.letter()), now),
+              Confirm::Slot => match (&self.state.boot_slots, self.state.next_slot) {
+                  (Some(Ok(slots)), Some(pick)) if pick != slots.active => {
+                      if slots.bootable[pick.number() as usize] {
+                          fx.push(Effect::SetSlot(pick));
+                      } else {
+                          self.say(&texts::toast::slot_unbootable(l, pick.letter()), now);
+                      }
+                  }
+                  (Some(Ok(slots)), _) => self.say(&texts::toast::slot_already_next(l, slots.active.letter()), now),
                 _ => self.say(l.pick(texts::slot::UNREADABLE), now),
             },
             Confirm::FactoryReset => fx.push(Effect::FactoryReset),

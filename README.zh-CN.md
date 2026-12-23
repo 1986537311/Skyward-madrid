@@ -8,7 +8,7 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 > **定制说明（madrid，OS4.0.36.0.XEOCNXM）**
 >
-> 本仓库基于 [Skyward](https://github.com/kirklin/skyward) 0.5.2，并合并了 [Kinaxie/skyward](https://github.com/Kinaxie/skyward) 的 Root 管理，适配小米 18 Pro Max（madrid）。相对上游修改了界面、下拉快捷面板、文件管理、主题、系统读数、Root 检测和编译信息，完整列表见 [CHANGELOG.md](CHANGELOG.md)。编译：酷安众泰集团门卫大爷。许可证沿用 GPL-3.0-or-later，仓库不包含原厂固件。
+> 本仓库基于 [Skyward](https://github.com/kirklin/skyward) 0.5.2，并合并了 [Kinaxie/skyward](https://github.com/Kinaxie/skyward) 的 Root 管理，适配小米 18 Pro Max（madrid）。相对上游修改了界面、下拉快捷面板、文件管理、主题、系统读数、Root 检测、编译信息、副屏状态显示和槽位切换保护，完整列表见 [CHANGELOG.md](CHANGELOG.md)。编译：酷安众泰集团门卫大爷。许可证沿用 GPL-3.0-or-later，仓库不包含原厂固件。
 
 <p align="center">
   <img src="assets/home.png" width="30%" alt="首页">

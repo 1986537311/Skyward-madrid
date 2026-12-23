@@ -1285,6 +1285,7 @@ decrypt_to_back_up = "data パーティションや内部ストレージをバ�
 decrypt_to_restore = "data パーティションや内部ストレージを復元するには、先に復号してください"
 restore_once_made = "data パーティションは消去されました。システムを一度起動して作り直してから復元してください"
 slot_already_next = "次回はすでにスロット {slot} から起動します"
+slot_unbootable = "スロット {slot} は起動不可としてマークされているため、選択されませんでした"
 slot_starts_next = "次回はスロット {slot} から起動します"
 switch_failed = "切り替えられませんでした：{why}"
 remove_failed = "削除できませんでした：{why}"
