@@ -22,6 +22,10 @@ const MUTED: Rgba = Rgba::rgb(116, 142, 148);
 const MINT: Rgba = Rgba::rgb(112, 235, 204);
 const WARM: Rgba = Rgba::rgb(255, 163, 122);
 const TRACK: Rgba = Rgba::rgb(29, 43, 45);
+/// The rear camera overlaps a little of the panel. The page is turned a
+/// quarter clockwise into the panel's scan-out frame, so the viewer's left
+/// is the page's +x; keep the whole status layout this far past centre.
+const CAMERA_CLEARANCE: f32 = 44.0;
 
 /// What the rear panel currently shows, so it is only redrawn when it
 /// changes: the clock once a minute, the battery when a reading arrives.
@@ -97,7 +101,7 @@ impl Drop for Rear {
 fn draw(fonts: &Fonts, clock: &str, level: Option<u8>, charging: bool) -> Canvas {
     let mut page = Canvas::new(PAGE_W, PAGE_H);
     page.clear(BACKGROUND);
-    let cx = PAGE_W as f32 / 2.0;
+    let cx = PAGE_W as f32 / 2.0 + CAMERA_CLEARANCE;
 
     page.text_center(&fonts.heading, "Skyward", cx, 88.0, 34.0, MUTED);
     page.fill_round_rect(cx - 42.0, 122.0, 84.0, 4.0, 2.0, MINT);

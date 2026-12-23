@@ -14,12 +14,13 @@
 
 ## 2026-12-24 更新：副屏状态显示与槽位安全保护
 
-> 状态：已编译并在 CN `OS4.0.36.0.XEOCNXM` / A 槽上机验证。镜像已刷入 `vendor_boot_a`，Skyward 正常启动，副屏点亮并正常显示 Skyward、时钟、电量；验证时 `/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均为 `enabled`、`connected`、`On`。槽位拦截逻辑已通过编译，但未实际触发不可启动槽位切换测试。
+> 状态：已编译并在 CN `OS4.0.36.0.XEOCNXM` / A 槽上机验证。镜像已刷入 `vendor_boot_a`，Skyward 正常启动，副屏点亮并正常显示 Skyward、时钟、电量；验证时 `/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均为 `enabled`、`connected`、`On`。实测后将内容按用户视角左移 44px，摄像头不再遮挡。槽位拦截逻辑已通过编译，但未实际触发不可启动槽位切换测试。
 
 ### 副屏状态显示
 
 - 小米 18 Pro Max 的 DSI-2 后屏（596×976）作为第二块 KMS 面板与前屏同时驱动，前屏 Skyward 页面保持显示
 - 后屏绘制横屏状态页（976×596），顺时针旋转 90° 后送显：Skyward 标识、大时钟、电池百分比与进度条
+- 状态页水平中心从画布 x=488 调到 532（用户视角左移 44px），让开右侧摄像头，已上机确认不遮挡
 - 充电时百分比与进度条变薄荷绿并显示 `+`；电量低于 15% 且未充电时转暖橙色
 - 仅分钟、电量或充电状态变化时重绘；前屏熄灭时关闭后屏，重新点亮时恢复显示
 - 第二屏使用阻塞式 DRM commit、不请求 page-flip 事件，避免与前屏共用事件队列互相干扰；CRTC 与 primary plane 避开主屏正在使用的
@@ -37,8 +38,8 @@
 
 - 副屏与槽位保护的思路参考上游 PR #127（Lafnaps），但代码为本分支按 0.5.2 API 独立实现，未复制其 AGPL 代码；本仓库保持 GPL-3.0-or-later
 - 上机镜像：`work/vendor_boot_skyward_036_rear.img`
-- 上机镜像 SHA-256：`c8fb2cf2075ff6c0863584064c331d28df40fd1b7e720d51b062a391abef7157`
-- skyward 二进制 SHA-256：`b995beeedb50feb09265eb9efb7a4a61ea1ae4f8d8f7b16e09269b86bc22923b`
+- 上机镜像 SHA-256：`7f9bf08361687dfa074f3bcd8b4e03cec2b5c6819f29d8a6a2acff88a5faa9e1`
+- skyward 二进制 SHA-256：`b8c7040acdc7b88df210167dc8bdcd6217b7ca9f7b865270f05567b1c6d8a635`
 
 ---
 
