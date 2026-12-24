@@ -16,12 +16,16 @@ use std::time::Duration;
 pub enum Event {
     /// A touch, when the panel reported it on [`monotonic_ms`]'s clock, and
     /// the screen it landed on: 0 the phone's own, 1 the cover of a phone
-    /// that folds.
+    /// that folds, 2 the rear status panel of a madrid.
     Touch(Touch, u64, usize),
     /// A button going down, or coming back up.
     Key(Key, bool),
     /// The touch controller recognized a wake gesture.
     Wake,
+    /// The rear panel's controller recognized a wake tap (KEY_WAKEUP). The
+    /// rear digitizer answers taps as gestures rather than as touch points;
+    /// this both wakes the screen and walks to the next rear card.
+    RearWake,
 }
 
 /// Milliseconds on the monotonic clock, which the touch panel stamps its
@@ -195,7 +199,9 @@ impl Panel {
                 EventSummary::AbsoluteAxis(_, AbsoluteAxisCode::ABS_MT_TRACKING_ID, v) => self.slots.contact(v),
                 EventSummary::AbsoluteAxis(_, AbsoluteAxisCode::ABS_MT_POSITION_X, v) => self.slots.x(v),
                 EventSummary::AbsoluteAxis(_, AbsoluteAxisCode::ABS_MT_POSITION_Y, v) => self.slots.y(v),
-                EventSummary::Key(_, KeyCode::KEY_WAKEUP, 1) => out.push(Event::Wake),
+                EventSummary::Key(_, KeyCode::KEY_WAKEUP, 1) => {
+                    out.push(if which == 2 { Event::RearWake } else { Event::Wake });
+                }
                 _ => {}
             }
         }
@@ -252,6 +258,8 @@ pub struct Inputs {
     panel: Option<Panel>,
     /// The cover panel's touchscreen, on a phone that folds.
     cover: Option<Panel>,
+    /// The rear status panel's touchscreen of a Xiaomi 18 Pro Max.
+    rear: Option<Panel>,
     buttons: Vec<(PathBuf, RawDevice)>,
     seen: HashSet<PathBuf>,
     /// What the touchscreen is told each time its panel is taken in.
@@ -287,6 +295,7 @@ impl Inputs {
             wakeful,
             panel: None,
             cover: None,
+            rear: None,
             buttons: Vec::new(),
             seen: HashSet::new(),
             touch_writes,
@@ -337,19 +346,20 @@ impl Inputs {
                 continue;
             }
             let direct = dev.properties().contains(PropType::DIRECT);
+            let is_rear = dev.name().is_some_and(|name| name == "Xiaomi_Touch_Input_1");
             let mt = dev
                 .supported_absolute_axes()
                 .is_some_and(|a| a.contains(AbsoluteAxisCode::ABS_MT_POSITION_X) && a.contains(AbsoluteAxisCode::ABS_MT_POSITION_Y));
             let keys = dev.supported_keys().is_some_and(|k| KEYS.iter().any(|c| k.contains(*c)));
             eprintln!("input {}: {:?} direct={direct} multitouch={mt} keys={keys}", path.display(), dev.name().unwrap_or("?"));
-            if direct && mt && self.panel.is_none() {
+            if direct && mt && self.panel.is_none() && !is_rear {
                 self.wakeful.add(dev.as_raw_fd())?;
                 self.panel = Some(Panel::new(path, dev, self.transform, self.w, self.h, false)?);
                 arm(&self.touch_writes, "as it came up")?;
                 for w in &self.touch_writes {
                     skyward_sys::kmsg(&format!("wrote {} to {} for the touchscreen", w.value, w.path))?;
                 }
-            } else if mt && self.cover.is_none() && self.cw > 0.0 {
+            } else if mt && self.cover.is_none() && self.cw > 0.0 && !is_rear {
                 // The cover screen's digitizer has no DIRECT property; it is
                 // taken for the panel the pages are laid out for at the
                 // cover's own size.
@@ -359,6 +369,18 @@ impl Inputs {
                         self.cover = Some(panel);
                     }
                     Err(e) => eprintln!("the cover touchscreen was not taken: {e:#}"),
+                }
+            } else if is_rear && mt && self.rear.is_none() {
+                // The rear panel of a madrid reports in the 976 × 596 frame the
+                // status page is drawn in (the panel scans it out turned a
+                // quarter). Taps only ask for the next card, so no turn is
+                // applied to its coordinates.
+                match Panel::new(path, dev, Transform::None, 976.0, 596.0, false) {
+                    Ok(panel) => {
+                        self.wakeful.add(panel.dev.as_raw_fd())?;
+                        self.rear = Some(panel);
+                    }
+                    Err(e) => eprintln!("the rear touchscreen was not taken: {e:#}"),
                 }
             } else if keys {
                 set_nonblocking(dev.as_raw_fd()).context("make buttons non-blocking")?;
@@ -487,6 +509,19 @@ impl Inputs {
                     self.cover = None;
                 }
                 Err(e) => return Err(e).context("read cover touch events"),
+            }
+        }
+        if let Some(rear) = &mut self.rear {
+            match rear.read(2, &mut out) {
+                Ok(()) => {}
+                Err(e) if gone(&e) => {
+                    eprintln!("input {}: removed", rear.path.display());
+                    let at = monotonic_ms();
+                    out.extend(rear.slots.lift_all().into_iter().map(|touch| Event::Touch(touch, at, 2)));
+                    self.seen.remove(&rear.path);
+                    self.rear = None;
+                }
+                Err(e) => return Err(e).context("read rear touch events"),
             }
         }
         let mut removed = Vec::new();

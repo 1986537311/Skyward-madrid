@@ -106,6 +106,12 @@ impl App {
                     self.refresh();
                 }
             }
+            Action::Wallpaper(which) => {
+                if self.state.wallpaper != which {
+                    self.state.wallpaper = which.min(3);
+                    self.refresh();
+                }
+            }
             // The switch moves at once; the runtime then tells how the WLAN
             // came up, or went off. How it was turned is kept between
             // starts.

@@ -594,6 +594,8 @@ switch_and_reboot = "Свайп для переключения и переза�
 remove = "Свайп для удаления"
 
 [page]
+wallpaper = "Обои"
+tools = "Инструменты"
 home = "Главная"
 wlan = "Wi-Fi"
 decrypt = "Расшифровка"
@@ -754,6 +756,10 @@ many = "Повторите попытку через {n} секунд"
 other = "Повторите попытку через {n} секунды"
 
 [install]
+formats = "Package formats"
+target_slot = "Target slot"
+backup_hint = "Back up the current system before installing"
+backup_hint_note = "Save its partitions and data on the Backup page so you can restore them if something goes wrong."
 current_system = "Текущая система"
 security_patch = "Патч безопасности"
 slot_detail = "{slot}, обновление системы устанавливается в слот {other}"
@@ -1776,3 +1782,10 @@ night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zo
 system = "System"
 battery = "Battery"
 battery_storage = "Battery and storage"
+
+[wallpaper]
+none = "None"
+ridge = "Ridge"
+orbit = "Orbit"
+dots = "Dots"
+note = "The wallpaper sits behind the home page. Cards stay dark so text stays readable."

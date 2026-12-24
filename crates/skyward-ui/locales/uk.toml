@@ -594,6 +594,8 @@ switch_and_reboot = "Проведіть, щоб перемкнути й пере
 remove = "Проведіть, щоб видалити"
 
 [page]
+wallpaper = "Шпалери"
+tools = "Інструменти"
 home = "Головна"
 wlan = "Wi-Fi"
 decrypt = "Розшифрування"
@@ -754,6 +756,10 @@ many = "Спробуйте ще раз через {n} секунд"
 other = "Спробуйте ще раз через {n} секунди"
 
 [install]
+formats = "Package formats"
+target_slot = "Target slot"
+backup_hint = "Back up the current system before installing"
+backup_hint_note = "Save its partitions and data on the Backup page so you can restore them if something goes wrong."
 current_system = "Поточна система"
 security_patch = "Патч безпеки"
 slot_detail = "{slot}, оновлення системи встановлюється в слот {other}"
@@ -1776,3 +1782,10 @@ night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zo
 system = "System"
 battery = "Battery"
 battery_storage = "Battery and storage"
+
+[wallpaper]
+none = "None"
+ridge = "Ridge"
+orbit = "Orbit"
+dots = "Dots"
+note = "The wallpaper sits behind the home page. Cards stay dark so text stays readable."

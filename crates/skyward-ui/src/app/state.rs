@@ -36,6 +36,8 @@ pub struct State {
     pub accent: crate::theme::Accent,
     /// The pages are light by day and dark by night, by the clock.
     pub night_theme: bool,
+    /// Wallpaper behind the home page: 0 none, 1 ridge, 2 orbit, 3 dots.
+    pub wallpaper: u8,
     /// The screen's brightness, as a share of the panel's normal maximum.
     pub brightness: f32,
     /// How long the screen stays on with nothing touched, by its place in
@@ -350,6 +352,7 @@ impl Default for State {
             system_dark: None,
             accent: crate::theme::Accent::Theme,
             night_theme: false,
+            wallpaper: 0,
             brightness: START_BRIGHTNESS,
             // Two minutes.
             screen_off: 3,

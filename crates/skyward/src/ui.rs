@@ -2378,8 +2378,13 @@ impl<'a> Pages<'a> {
               self.rested_at = None;
           }
           if let Some(mut rear) = self.rear.take() {
-              let battery = self.info.battery.as_ref().map(|b| (b.level, b.charging()));
-              match rear.update(&mut self.surface, panel.is_some(), &self.shown_clock, battery, &self.fonts) {
+              let now = crate::rear::RearNow {
+                  clock: &self.shown_clock,
+                  info: &self.info,
+                  state: &self.app.state,
+                  sideloading: self.sideloading,
+              };
+              match rear.update(&mut self.surface, panel.is_some(), &now, &self.fonts) {
                   Ok(()) => self.rear = Some(rear),
                   Err(e) => eprintln!("madrid rear display: {e:#}"),
               }
@@ -3462,7 +3467,14 @@ impl Pages<'_> {
                     answer(asked, self.fastboot)
                 }
                 Incoming::Input(Event::Touch(t, at, which)) => {
-                    if which == self.screen_which {
+                    if which == 2 {
+                        if matches!(t, Touch::Down(..)) {
+                            if let Some(rear) = &mut self.rear {
+                                rear.tap();
+                            }
+                        }
+                        Vec::new()
+                    } else if which == self.screen_which {
                         // A finger lands on the page as it now stands: one that
                         // what came in before it changed is drawn first, so the
                         // finger finds the control under it.
@@ -3477,6 +3489,12 @@ impl Pages<'_> {
                 Incoming::Input(Event::Key(k, true)) => self.app.key(k, now),
                 Incoming::Input(Event::Key(k, false)) => self.app.key_up(k, now),
                 Incoming::Input(Event::Wake) => self.app.gesture_wake(now),
+                Incoming::Input(Event::RearWake) => {
+                    if let Some(rear) = &mut self.rear {
+                        rear.tap();
+                    }
+                    self.app.gesture_wake(now)
+                }
             };
             self.carry_out(effects, now)?;
         }

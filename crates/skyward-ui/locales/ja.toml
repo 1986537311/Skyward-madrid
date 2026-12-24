@@ -579,6 +579,8 @@ switch_and_reboot = "スライドして切り替えと再起動"
 remove = "スライドして削除"
 
 [page]
+wallpaper = "壁紙"
+tools = "ツール"
 home = "ホーム"
 wlan = "Wi-Fi"
 decrypt = "復号"
@@ -736,6 +738,10 @@ try_later = "しばらくしてからもう一度お試しください"
 other = "{n} 秒後にもう一度お試しください"
 
 [install]
+formats = "Package formats"
+target_slot = "Target slot"
+backup_hint = "Back up the current system before installing"
+backup_hint_note = "Save its partitions and data on the Backup page so you can restore them if something goes wrong."
 current_system = "現在のシステム"
 security_patch = "セキュリティパッチ"
 slot_detail = "{slot}、システムアップデートはスロット {other} にインストール"
@@ -1734,3 +1740,10 @@ night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zo
 system = "System"
 battery = "Battery"
 battery_storage = "Battery and storage"
+
+[wallpaper]
+none = "なし"
+ridge = "山稜"
+orbit = "軌道"
+dots = "ドット"
+note = "壁紙はホーム画面の背景に表示されます。カードは暗いままなので文字は読みやすいです。"

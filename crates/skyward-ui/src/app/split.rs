@@ -12,6 +12,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         Screen::Systems => Some(Screen::Systems),
         // the themes are chosen from the settings page
         Screen::Theme => Some(Screen::Settings),
+  Screen::Wallpaper => Some(Screen::Theme),
         Screen::Wlan | Screen::WlanPassword | Screen::WlanNetwork | Screen::WlanAdd => Some(Screen::Wlan),
         Screen::Install | Screen::Choose(_) | Screen::Installing => Some(Screen::Install),
         Screen::Backup => Some(Screen::Backup),

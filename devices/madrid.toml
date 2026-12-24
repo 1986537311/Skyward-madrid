@@ -59,7 +59,7 @@ ab = true
 # The phone reports ro.soc.model SM8975 and exposes no marketing name in
 # any property read here; take the three forms from the phone's settings
 # page. Reported elsewhere as Snapdragon 8 Elite Extreme Gen 6.
-soc = { hans = "TODO", hant = "TODO", en = "TODO" }
+soc = { hans = "骁龙 8 Elite Extreme Gen 6", hant = "驍龍 8 Elite Extreme Gen 6", en = "Snapdragon 8 Elite Extreme Gen 6" }
 os_version_prop = "ro.mi.os.version.incremental"
 
 # Read off the phone: wm size 1208x2624, wm density 480. The odm

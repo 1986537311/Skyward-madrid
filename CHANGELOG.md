@@ -1,16 +1,73 @@
 # Skyward madrid 定制版更新日志
 
-- 日期：2026-12-15
+- 日期：2026-12-24
 - 适配机型：Xiaomi 18 Pro Max（madrid）
-- 系统：OS4.0.36.0.XEOCNXM（Android 17）
-- 镜像：`vendor_boot_skyward_madrid.img`
-- 镜像 SHA-256：`c8bc48efbde7246f4cf55af25f74080d26e2abd8ae9c50950cb76d7771403546`
-- 基线：Skyward 0.5.2（kirklin/skyward）+ Kinaxie 分支 Root 管理
+- 系统：OS4.0.37.0.XEOCNXM（Android 17，安全补丁 2026-11-01，内核 6.18.21）
+- 镜像：`vendor_boot_skyward_madrid.img`（发布包内；定稿源文件 `work/vendor_boot_skyward_037_rear_gesture_final.img`）
+- 镜像 SHA-256：`f8b2a883b4930dfe5e8b8e24cea6dcf84b6f4cbdcde3cb804e4c017c595446e4`
+- 基线：Skyward 0.6.1（kirklin/skyward）+ Kinaxie 分支 Root 管理
 - 编译人员：酷安众泰集团门卫大爷
 
-> 本版在 0.5.2 基础上重做了界面与交互，并补上了下拉快捷面板、文件多选、主题扩展、Root 检测修正等功能。以下按“新增功能 / 界面改进 / 修复 / 系统调用 / 内部接口”列出。
+> 本文件按时间倒序保存各轮更新与上机记录。顶部为 0.6.1 / OS4.0.37.0.XEOCNXM 定稿；下方较早条目中出现的首页外观、安装页描述、临时镜像名与哈希均为历史中间版本，以顶部条目为准。
 
-## 2026-12-24 新首页 UI + OS4.0.37.0 适配（已上机）
+## 2026-12-24 定稿与更正：v7 首页 / 安装页重做 / 壁纸 / 背屏四卡
+
+> 状态：已在 CN `OS4.0.37.0.XEOCNXM` / B 槽上机验证（ADB root）。最终镜像 `work/vendor_boot_skyward_037_rear_gesture_final.img`，SHA-256 `f8b2a883b4930dfe5e8b8e24cea6dcf84b6f4cbdcde3cb804e4c017c595446e4`；内嵌 `skyward` SHA-256 `ee64e26a530cc957afc61642d90aa3ec93230ea8d80e7b9d3ff8fe9525c5972f`；`system-init` SHA-256 `6dd28ad1c6d5bce85d731d1d3ae07fe2b3e9e062ea56087b12732356394dd2a3`。
+>
+> **更正**：本条目取代下方「新首页 UI + OS4.0.37.0 适配」「新版同步：上游 Skyward 0.6.1」等中间版本的界面描述与临时哈希。下方保留为过程记录；最终外观、镜像哈希、交互以本条目为准。
+
+### 首页 v7（按真机反馈重做）
+
+- 上一版把设备、电量、健康、硬件与系统信息全塞进一张 740px 高的顶部大卡，实机观感过大。v7 改成左右并排两张卡：
+  - 左：设备卡（704×380）——Skyward 版本、设备名、系统版本、存储条、槽位 / 已解密 / KernelSU 胶囊
+  - 右：电池卡（412×380）——电量环、充电状态、电池健康、循环次数、温度、电压
+- 原卡片下半部的硬件 / 系统 / 安全信息收进一条 160px 的轻量摘要条：SoC、RAM、Android、安全补丁、内核、Bootloader 与验证启动状态；点按顶部区域仍进入「关于本机」。
+- 恢复 84dp 顶部起点；工具格高度由 72dp 调到 78.67dp（236px），整屏仍铺满 1208×2624。
+- 真机截图：`work/screens/home_v7_037_live.png`。
+
+### 安装页 v2 重做
+
+- 顶部「当前系统 + 目标槽位」摘要卡：大号 OS 版本、Android、安全补丁，右侧用 **B → A** 方块和箭头展示当前槽位与目标槽位。
+- 安装方式分区：内部存储做成橙色强调主卡；U 盘与电脑（adb sideload）并排两卡。
+- 「安装包格式」卡：沿用原有 `WHAT` / `WHAT_WITH_SECOND_SYSTEM` 长文案，按页面宽度自动换行；右侧 `ZIP` / `IMG` / `SPARSE` 标签。
+- 「选项」卡：保留验证刷机包签名、安装后合并两枚开关及说明；保留 snapshot 提示与 `recovery_partitions` 条件选项逻辑。
+- 新增「安装前建议先备份当前系统」提示卡，点击进入备份页；底部保留版本落款。
+- 真机截图：`work/screens/install_v2_live.png`；已验证进入安装页、内部存储进入文件选择页、签名开关切换。
+- 新增本地化 key：`install.formats`、`install.target_slot`、`install.backup_hint`、`install.backup_hint_note`（15 个语言文件同步）。
+
+### 壁纸
+
+- 主题页新增「壁纸」入口（位于跟随系统 / 夜间自动深色之前），右侧显示当前壁纸名。
+- 内置四款：无 / 山脊 / 轨道 / 点阵；壁纸页 2×2 卡片选择，选中描边。
+- `State.wallpaper: u8` 写入 `Settings`（`serde(default)`，读取 `.min(3)`），重启保留；首页绘制前调用 `paint_wallpaper`，卡片仍保持深色。
+- 新增本地化 key：`page.wallpaper` 与 `wallpaper.{none,ridge,orbit,dots,note}`。
+- 本版只支持内置四款；相册选图、压暗 / 模糊滑杆与大图预览尚未实现。
+
+### 背屏：四张卡 + 自动进度 + 双击切卡
+
+- 状态页从单张时钟扩展为四张卡（时钟 / 电池 / 系统 / 连接），每张普通卡底部有四颗分页点：
+  - 电池：电量环、充电状态、健康、循环次数、温度、电压
+  - 系统：OS、Android、安全补丁、槽位、数据解密状态、Bootloader、内核
+  - 连接：无线传文件地址（开启时）、USB 传输 / ADB / WLAN 开启状态、ADB sideload 等待提示
+- 安装、备份或恢复进行时自动显示「进度」页：真实 `Install` / `Stage` / `BackupJob` 状态、步骤文字、百分比、进度条与「请勿断电，等待完成」；任务结束自动回到原卡。
+- **关键更正（真机反馈）**：recovery 下这块背屏（`Xiaomi_Touch_Input_1` / event6）只能以双击手势上报 `KEY_WAKEUP`，不会上报 ABS_MT 触点坐标。之前当普通触摸处理，出现了「能双击亮屏但无法切卡」。
+  - `input.rs`：把第二块直接触摸设备作为 `which=2` 读入；来自它的 `KEY_WAKEUP` 转为新事件 `Event::RearWake`。
+  - `ui.rs`：`RearWake` 既调用 `rear.tap()` 切到下一张卡，也保留 `gesture_wake` 唤醒屏幕。
+  - `rear.rs`：每次亮屏 / 启动后通过 `/dev/xiaomi-touch` 选中 touch id 1（ioctl `0x5403`），并以 1032 字节 common-data 结构发送 `Touch_Doubletap_Mode(14)=1`、`Touch_Power_Status(19)=0`，让该屏保持双击手势扫描。
+  - 结果：**亮屏 / 熄屏下双击背屏都能切卡**（熄屏双击同时亮屏）；**单击不生效**。
+- 背屏数据由 `RearNow { clock, info, state, sideloading }` 提供，以指纹判断是否重绘。
+- 真机渲染快照：`work/screens/rear_cards_sheet.png`、`rear_progress.png`。
+
+### 发布包（0.6.1，OS4.0.37.0.XEOCNXM）
+
+- 新发布目录 `out/release/Skyward-0.6.1-madrid-OS4.0.37.0.XEOCNXM/`，同名 ZIP。
+- 包内：`vendor_boot_skyward_madrid.img`、`vendor_boot_stock_madrid.img`（0.37 原厂回滚）、`一键刷入.bat` / `flash.ps1`、`一键回滚.bat` / `rollback.ps1`、`使用说明.txt`、`VERSION.txt` / `VERSION.json`、`SHA256SUMS.txt`、自带 `tools/`（adb / fastboot 35）。
+- 脚本校验镜像大小与 SHA-256；读取系统版本（接受 `OS4.0.37.0.XEOCNXM`，兼容读回 `OS4.0.37.0.XEOCN`）；确认机型 madrid；自动读取当前活动槽位，刷 `vendor_boot_<槽位>`、`set_active`、`reboot recovery`；需要输入 y 确认（`-Yes` 跳过）。
+- 已在系统内用 `flash.ps1 -Yes` 完整实测：读回 `OS4.0.37.0.XEOCNXM` → 进 fastboot → 写入 `vendor_boot_b` OKAY → `set_active b` → 自动回到 Skyward recovery。
+- 镜像基底 `work/vendor_boot_037_stock.img`，SHA-256 `c8651a3edc232b4b0b85605792ee70b5a25f72741352e22a7715492c329687e5`；最终 ZIP SHA-256 `fce92deb3cefac61c3a326bcb7d06adbac566424fc9f84c7761f8eb320595a08`。
+
+
+## 2026-12-24 新首页 UI + OS4.0.37.0 适配（中间版本；界面与哈希已被顶部定稿更正）
 
 > 状态：已在 CN `OS4.0.37.0.XEOCNXM` / B 槽上机验证。用该版本 OTA 的原厂 `vendor_boot` 重打并刷入 `vendor_boot_b`；ADB root 正常，`/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均 connected / enabled。真机截图确认新首页；点按「设置」进入设置页、返回、点按「安装」进入安装页（显示 OS4.0.37.0.XEOCNXM / 当前槽位 B）均正常。
 

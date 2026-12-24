@@ -51,6 +51,9 @@ pub struct Settings {
     /// The pages are light by day and dark by night.
     #[serde(default)]
     pub night_theme: bool,
+    /// Wallpaper behind the home page: 0 none, 1 ridge, 2 orbit, 3 dots.
+    #[serde(default)]
+    pub wallpaper: u8,
     /// The screen's brightness, as a share of the panel's normal maximum:
     /// the light itself, wherever the slider's scale has it.
     pub brightness: f32,
@@ -169,6 +172,7 @@ impl Settings {
             follow_system: state.follow_system,
             accent: state.accent.name().to_string(),
             night_theme: state.night_theme,
+            wallpaper: state.wallpaper,
             brightness: state.brightness,
             screen_off: SCREEN_OFF[state.screen_off].map_or(0, |ms| ms / 1000),
             follow_system_time_zone: state.follow_system_zone,
@@ -238,6 +242,7 @@ impl Settings {
         state.follow_system = self.follow_system;
         state.accent = crate::theme::Accent::from_name(&self.accent).unwrap_or_default();
         state.night_theme = self.night_theme;
+          state.wallpaper = self.wallpaper.min(3);
         if state.follow_system && let Some(dark) = state.system_dark {
             state.dark = dark;
         }

@@ -584,6 +584,8 @@ switch_and_reboot = "Zum Wechseln und Neustarten schieben"
 remove = "Zum Entfernen schieben"
 
 [page]
+wallpaper = "Hintergrundbild"
+tools = "Werkzeuge"
 home = "Startseite"
 wlan = "WLAN"
 decrypt = "Entschlüsseln"
@@ -742,6 +744,10 @@ one = "Versuch es in {n} Sekunde noch einmal"
 other = "Versuch es in {n} Sekunden noch einmal"
 
 [install]
+formats = "Package formats"
+target_slot = "Target slot"
+backup_hint = "Back up the current system before installing"
+backup_hint_note = "Save its partitions and data on the Backup page so you can restore them if something goes wrong."
 current_system = "Aktuelles System"
 security_patch = "Sicherheitspatch"
 slot_detail = "{slot}, ein Systemupdate wird in Slot {other} installiert"
@@ -1748,3 +1754,10 @@ night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zo
 system = "System"
 battery = "Battery"
 battery_storage = "Battery and storage"
+
+[wallpaper]
+none = "None"
+ridge = "Ridge"
+orbit = "Orbit"
+dots = "Dots"
+note = "The wallpaper sits behind the home page. Cards stay dark so text stays readable."

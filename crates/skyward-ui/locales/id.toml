@@ -579,6 +579,8 @@ switch_and_reboot = "Geser untuk beralih dan mulai ulang"
 remove = "Geser untuk hapus"
 
 [page]
+wallpaper = "Wallpaper"
+tools = "Alat"
 home = "Beranda"
 wlan = "Wi-Fi"
 decrypt = "Dekripsi"
@@ -736,6 +738,10 @@ try_later = "Coba lagi nanti"
 other = "Coba lagi dalam {n} detik"
 
 [install]
+formats = "Package formats"
+target_slot = "Target slot"
+backup_hint = "Back up the current system before installing"
+backup_hint_note = "Save its partitions and data on the Backup page so you can restore them if something goes wrong."
 current_system = "Sistem saat ini"
 security_patch = "Patch keamanan"
 slot_detail = "{slot}, dan update sistem diinstal ke slot {other}"
@@ -1734,3 +1740,10 @@ night_note = "Dawn from 07:00 to 19:00 and Obsidian otherwise, by the clock's zo
 system = "System"
 battery = "Battery"
 battery_storage = "Battery and storage"
+
+[wallpaper]
+none = "None"
+ridge = "Ridge"
+orbit = "Orbit"
+dots = "Dots"
+note = "The wallpaper sits behind the home page. Cards stay dark so text stays readable."

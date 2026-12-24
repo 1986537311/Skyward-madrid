@@ -579,6 +579,8 @@ switch_and_reboot = "滑動以切換並重新啟動"
 remove = "滑動以刪除"
 
 [page]
+wallpaper = "壁紙"
+tools = "快捷工具"
 home = "主頁"
 wlan = "Wi-Fi"
 decrypt = "解密"
@@ -736,6 +738,10 @@ try_later = "請稍後再試"
 other = "請在 {n} 秒後再試"
 
 [install]
+formats = "安裝包格式"
+target_slot = "目標槽位"
+backup_hint = "安裝前建議先備份目前系統"
+backup_hint_note = "回到備份頁儲存分區與資料，出問題時可以恢復。"
 current_system = "目前系統"
 security_patch = "安全性修補程式"
 slot_detail = "{slot}，系統更新將安裝到槽位 {other}"
@@ -1734,3 +1740,10 @@ night_note = "依所選時區，07:00–19:00 使用晨霧，其餘時間使用�
 system = "系統"
 battery = "電量"
 battery_storage = "電池與儲存"
+
+[wallpaper]
+none = "無"
+ridge = "山脊"
+orbit = "軌道"
+dots = "點陣"
+note = "壁紙顯示在首頁背景，卡片仍保持深色，文字清晰易讀。"

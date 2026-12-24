@@ -213,6 +213,7 @@ pub enum Screen {
     SkywardUpdate,
     /// The theme the pages are drawn in, and every one this build has.
     Theme,
+    Wallpaper,
     /// Skyward's own licence.
     License,
     /// The interface typeface and the terms it is used under.
@@ -331,6 +332,8 @@ pub enum Action {
     Nothing,
     /// Draw the pages in this theme.
     Theme(crate::theme::Kind),
+    /// The wallpaper behind the home page: 0 none, 1 ridge, 2 orbit, 3 dots.
+    Wallpaper(u8),
     /// Draw the pages with this accent in place of the theme's own.
     Accent(crate::theme::Accent),
     Toggle(Switch),
