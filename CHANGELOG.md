@@ -10,11 +10,11 @@
 
 > 本文件按时间倒序保存各轮更新与上机记录。顶部为 0.6.1 / OS4.0.37.0.XEOCNXM 定稿；下方较早条目中出现的首页外观、安装页描述、临时镜像名与哈希均为历史中间版本，以顶部条目为准。
 
-## 2026-12-24 定稿与更正：v7 首页 / 安装页重做 / 壁纸 / 背屏四卡
+## 2026-12-24 0.6.1 更新：v7 首页 / 安装页重做 / 壁纸 / 背屏四卡
 
 > 状态：已在 CN `OS4.0.37.0.XEOCNXM` / B 槽上机验证（ADB root）。最终镜像 `work/vendor_boot_skyward_037_rear_gesture_final.img`，SHA-256 `f8b2a883b4930dfe5e8b8e24cea6dcf84b6f4cbdcde3cb804e4c017c595446e4`；内嵌 `skyward` SHA-256 `ee64e26a530cc957afc61642d90aa3ec93230ea8d80e7b9d3ff8fe9525c5972f`；`system-init` SHA-256 `6dd28ad1c6d5bce85d731d1d3ae07fe2b3e9e062ea56087b12732356394dd2a3`。
 >
-> **更正**：本条目取代下方「新首页 UI + OS4.0.37.0 适配」「新版同步：上游 Skyward 0.6.1」等中间版本的界面描述与临时哈希。下方保留为过程记录；最终外观、镜像哈希、交互以本条目为准。
+> **更新说明**：本条目取代下方「新首页 UI + OS4.0.37.0 适配」「新版同步：上游 Skyward 0.6.1」等中间版本的界面描述与临时哈希。下方保留为过程记录；最终外观、镜像哈希、交互以本条目为准。
 
 ### 首页 v7（按真机反馈重做）
 
@@ -50,7 +50,7 @@
   - 系统：OS、Android、安全补丁、槽位、数据解密状态、Bootloader、内核
   - 连接：无线传文件地址（开启时）、USB 传输 / ADB / WLAN 开启状态、ADB sideload 等待提示
 - 安装、备份或恢复进行时自动显示「进度」页：真实 `Install` / `Stage` / `BackupJob` 状态、步骤文字、百分比、进度条与「请勿断电，等待完成」；任务结束自动回到原卡。
-- **关键更正（真机反馈）**：recovery 下这块背屏（`Xiaomi_Touch_Input_1` / event6）只能以双击手势上报 `KEY_WAKEUP`，不会上报 ABS_MT 触点坐标。之前当普通触摸处理，出现了「能双击亮屏但无法切卡」。
+- **背屏触摸适配说明（真机反馈）**：recovery 下这块背屏（`Xiaomi_Touch_Input_1` / event6）只能以双击手势上报 `KEY_WAKEUP`，不会上报 ABS_MT 触点坐标。之前当普通触摸处理，出现了「能双击亮屏但无法切卡」。
   - `input.rs`：把第二块直接触摸设备作为 `which=2` 读入；来自它的 `KEY_WAKEUP` 转为新事件 `Event::RearWake`。
   - `ui.rs`：`RearWake` 既调用 `rear.tap()` 切到下一张卡，也保留 `gesture_wake` 唤醒屏幕。
   - `rear.rs`：每次亮屏 / 启动后通过 `/dev/xiaomi-touch` 选中 touch id 1（ioctl `0x5403`），并以 1032 字节 common-data 结构发送 `Touch_Doubletap_Mode(14)=1`、`Touch_Power_Status(19)=0`，让该屏保持双击手势扫描。
@@ -66,8 +66,16 @@
 - 已在系统内用 `flash.ps1 -Yes` 完整实测：读回 `OS4.0.37.0.XEOCNXM` → 进 fastboot → 写入 `vendor_boot_b` OKAY → `set_active b` → 自动回到 Skyward recovery。
 - 镜像基底 `work/vendor_boot_037_stock.img`，SHA-256 `c8651a3edc232b4b0b85605792ee70b5a25f72741352e22a7715492c329687e5`；最终 ZIP SHA-256 `fce92deb3cefac61c3a326bcb7d06adbac566424fc9f84c7761f8eb320595a08`。
 
+### 相关开源项目
 
-## 2026-12-24 新首页 UI + OS4.0.37.0 适配（中间版本；界面与哈希已被顶部定稿更正）
+- 本定制版仓库：<https://github.com/miyangyang/Skyward-madrid>
+- 上游 Skyward：<https://github.com/kirklin/skyward>（v0.6.1，AGPL-3.0-or-later）
+- Root 管理参考：<https://github.com/Kinaxie/skyward>
+- KernelSU：<https://github.com/tiann/KernelSU>
+- Magisk：<https://github.com/topjohnwu/Magisk>
+
+
+## 2026-12-24 新首页 UI + OS4.0.37.0 适配（中间版本；界面与哈希已被顶部 0.6.1 更新取代）
 
 > 状态：已在 CN `OS4.0.37.0.XEOCNXM` / B 槽上机验证。用该版本 OTA 的原厂 `vendor_boot` 重打并刷入 `vendor_boot_b`；ADB root 正常，`/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均 connected / enabled。真机截图确认新首页；点按「设置」进入设置页、返回、点按「安装」进入安装页（显示 OS4.0.37.0.XEOCNXM / 当前槽位 B）均正常。
 
