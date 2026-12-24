@@ -7,7 +7,7 @@ use crate::app::{
     UTC, WIPES, installs, listed, slider_place, starting,
 };
 use crate::canvas::Canvas;
-use crate::color::Rgba;
+use crate::color::{mix, Rgba};
 use crate::editor::{self, EditAct, EditPart, Under};
 use crate::files;
 use crate::fmt::{self, Verb};
@@ -456,12 +456,123 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         rows.push(Row::new(title).icon(ORANGE, Icon::Log).subtitle(l.pick(said::WHY)).trail(Trail::Arrow));
         opens.push(Some(Action::Open(Screen::Logs)));
     }
-    let card_bottom = home_card(cx, &mut c, y, &sub);
-    let card = Rect::new(t.m.margin, y, t.m.w as f32 - t.m.margin * 2.0, card_bottom - y);
-    out.push(Hit { rect: card, action: Action::Open(Screen::About) });
-    y = card_bottom + t.m.card_gap;
-    y = home_pills(cx, &mut c, y) + t.m.card_gap;
-    // What asks for something to be done stays as rows under the pills.
+    // ---- New home: a quiet dashboard. The header is open on the page, with a
+    // battery ring beside the phone's name. One wide primary action follows,
+    // then a strip of three secondary actions, alerts if any, and a hairline
+    // list of everything else with no enclosing card.
+    let m = &t.m;
+    let x = m.margin;
+    let w = m.w as f32 - x * 2.0;
+    let accent = t.pal.accent;
+    let bright = 0.2126 * accent.r as f32 + 0.7152 * accent.g as f32 + 0.0722 * accent.b as f32;
+    let on_accent = if bright > 150.0 { Rgba::rgb(7, 14, 11) } else { Rgba::rgb(255, 255, 255) };
+    let ring_r = m.dp(21.0);
+    let ring_t = m.dp(4.0);
+    let ring_cx = m.w as f32 - x - ring_r - m.dp(1.0);
+    let ring_cy = top + m.dp(29.0);
+    c.text_top(&f.body, &format!("Skyward {VERSION}"), x, top, m.sub_px, t.pal.subtitle, None);
+    let title_top = top + m.dp(17.0);
+    let text_room = ring_cx - ring_r - x - m.dp(14.0);
+    c.text_top(&f.display, &i.model, x, title_top, m.dp(27.0), t.pal.text, Some(text_room));
+    c.text_top(&f.body, &sub, x, title_top + m.dp(37.0), m.sub_px, t.pal.subtitle, Some(text_room));
+
+    // The battery ring: the accent shows how much is left, and the number
+    // and charging state sit in its hole.
+    c.stroke_circle(ring_cx, ring_cy, ring_r, ring_t, t.pal.track);
+    if let Some(b) = &i.battery {
+        let level = b.level.min(100);
+        let sweep = std::f32::consts::TAU * level as f32 / 100.0;
+        if sweep > 0.0 {
+            c.stroke_arc(ring_cx, ring_cy, ring_r, -std::f32::consts::FRAC_PI_2, sweep, ring_t, accent);
+        }
+        c.text_center(&f.display, &format!("{level}%"), ring_cx, ring_cy - m.dp(3.5), m.dp(14.5), t.pal.text);
+        c.text_center(&f.body, fmt::charge(l, b.charge), ring_cx, ring_cy + m.dp(10.5), m.dp(9.0), accent);
+    } else {
+        c.text_center(&f.body, "--", ring_cx, ring_cy, m.dp(14.0), t.pal.subtitle);
+    }
+
+    // Storage as a quiet line across the open page.
+    let storage_top = top + m.dp(80.0);
+    c.text_top(&f.body, l.pick(texts::specs::STORAGE), x, storage_top, m.sub_px, t.pal.subtitle, None);
+    if let Some((free, total)) = i.storage.as_ref().and_then(|s| s.free.map(|free| (free, s.total.max(1)))) {
+        let text = format!("{} / {}", fmt::bytes(free), fmt::capacity(total));
+        let tw = c.text_width(&f.body, &text, m.sub_px);
+        c.text_top(&f.body, &text, x + w - tw, storage_top, m.sub_px, t.pal.subtitle, None);
+        let bar_y = storage_top + m.dp(21.0);
+        c.fill_round_rect(x, bar_y, w, m.dp(3.0), m.dp(1.5), t.pal.track);
+        let used = ((total - free) as f32 / total as f32).clamp(0.0, 1.0);
+        c.fill_round_rect(x, bar_y, w * used, m.dp(3.0), m.dp(1.5), accent);
+    }
+    let hero_bottom = top + m.dp(109.0);
+    out.push(Hit { rect: Rect::new(x, top, w, hero_bottom - top), action: Action::Open(Screen::About) });
+
+    // Slot, data partition and root as three small dots of colour and words,
+    // rather than three boxes.
+    let status_y = hero_bottom + m.dp(4.0);
+    let mut sx = x;
+    let slot_text = i.slot.map(|slot| crate::texts::slot::named(l, slot.letter()));
+    let data_text = fmt::data(l, &cx.state.data).to_string();
+    let root_text = i.root.solution.clone().unwrap_or_else(|| l.pick(crate::texts::specs::NOT_INSTALLED).to_string());
+    for (text, color) in [
+        (slot_text, t.pal.accent),
+        (Some(data_text), t.pal.info),
+        (Some(root_text), t.pal.accent),
+    ] {
+        if let Some(text) = text {
+            c.fill_circle(sx + m.dp(3.2), status_y + m.dp(10.0), m.dp(2.8), color);
+            c.text_top(&f.body, &text, sx + m.dp(10.0), status_y + m.dp(1.0), m.sub_px, t.pal.subtitle, None);
+            sx += m.dp(10.0) + c.text_width(&f.body, &text, m.sub_px) + m.dp(16.0);
+        }
+    }
+
+    // The primary action, a full-width slab in the accent colour, with the
+    // arrow in a rounded tile at its left and a chevron at its right.
+    let install_y = status_y + m.dp(26.0);
+    let install_h = m.dp(92.0);
+    let grad_top = mix(accent, Rgba::rgb(255, 255, 255), if t.dark { 0.07 } else { 0.05 });
+    let grad_bottom = mix(accent, Rgba::rgb(0, 0, 0), 0.13);
+    c.fill_round_rect_graded(x, install_y, w, install_h, m.card_radius, &|yy| {
+        let at = ((yy - install_y) / install_h).clamp(0.0, 1.0);
+        mix(grad_top, grad_bottom, at)
+    });
+    let tile = m.dp(48.0);
+    let tile_x = x + m.dp(20.0);
+    let tile_y = install_y + (install_h - tile) / 2.0;
+    c.fill_round_rect(tile_x, tile_y, tile, tile, m.dp(14.0), on_accent.with_alpha(30));
+    icons::glyph(&mut c, Icon::Install, tile_x + tile / 2.0, tile_y + tile / 2.0, m.dp(26.0), on_accent);
+    let install_x = tile_x + tile + m.dp(16.0);
+    c.text_top(&f.heading, l.pick(texts::page::INSTALL), install_x, install_y + m.dp(20.0), m.dp(20.0), on_accent, None);
+    c.text_top(&f.body, l.pick(texts::home::TILE_INSTALL), install_x, install_y + m.dp(51.0), m.sub_px, on_accent.with_alpha(205), None);
+    widgets::chevron(&mut c, t, x + w - m.dp(24.0), install_y + install_h / 2.0, on_accent.with_alpha(195));
+    out.push(Hit { rect: Rect::new(x, install_y, w, install_h), action: Action::Open(Screen::Install) });
+    y = install_y + install_h + m.dp(10.0);
+
+    // Three secondary actions in one strip, divided by hairlines.
+    let strip_h = m.dp(79.0);
+    c.fill_round_rect(x, y, w, strip_h, m.card_radius, t.pal.card);
+    let strip = [
+        (l.pick(texts::page::BACKUP), l.pick(texts::home::TILE_BACKUP), Icon::Backup, BLUE, Screen::Backup),
+        (l.pick(texts::page::RESTORE), l.pick(texts::home::TILE_RESTORE), Icon::Restore, GREEN, Screen::Restore),
+        (l.pick(texts::page::REBOOT), l.pick(texts::home::TILE_REBOOT), Icon::Power, ORANGE, Screen::Reboot),
+    ];
+    let col = w / 3.0;
+    for (k, (title, detail, icon, color, screen)) in strip.iter().enumerate() {
+        let cx0 = x + col * (k as f32 + 0.5);
+        c.fill_circle(cx0, y + m.dp(20.0), m.dp(15.0), mix(t.pal.card, *color, if t.dark { 0.26 } else { 0.13 }));
+        icons::glyph(&mut c, *icon, cx0, y + m.dp(20.0), m.dp(17.0), *color);
+        let tw = c.text_width(&f.heading, title, m.dp(14.5));
+        c.text_top(&f.heading, title, cx0 - tw / 2.0, y + m.dp(39.0), m.dp(14.5), t.pal.text, None);
+        let dw = c.text_width(&f.body, detail, m.sub_px);
+        c.text_top(&f.body, detail, cx0 - dw / 2.0, y + m.dp(61.0), m.sub_px, t.pal.subtitle, None);
+        out.push(Hit { rect: Rect::new(x + col * k as f32, y, col, strip_h), action: Action::Open(*screen) });
+        if k > 0 {
+            c.fill_rect(x + col * k as f32, y + m.dp(18.0), 1.0, strip_h - m.dp(36.0), t.pal.track.with_alpha(170));
+        }
+    }
+    y += strip_h + m.dp(12.0);
+
+    // Alerts keep the existing card list: they are exceptional and should read
+    // as something that interrupts the page.
     if !rows.is_empty() {
         let alerts = widgets::list_active(&mut c, t, f, y, &rows, None);
         for (&rect, open) in alerts.rows.iter().zip(&opens) {
@@ -469,63 +580,55 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
                 out.push(Hit { rect, action: *action });
             }
         }
-        y = alerts.bottom + t.m.card_gap;
+        y = alerts.bottom + m.card_gap;
     }
-    // On a phone whose WLAN the recovery brings up, the WLAN comes first
-    // under the device, as on the stock settings home; with it, where the
-    // phone can hold a second system, the two systems.
-    let mut rows = Vec::new();
-    let mut opens = Vec::new();
-    if let Some(w) = &cx.state.wlan {
-        rows.push(Row::new(l.pick(texts::page::WLAN)).icon(BLUE, Icon::Wlan).trail(Trail::Value(fmt::wlan_value(l, w))));
-        opens.push(Action::Open(Screen::Wlan));
+
+    // Everything else, as a clean list on the page itself: a soft round icon,
+    // a name, an optional value, a chevron and nothing else. WLAN and the
+    // second system come first, where the phone has them.
+    let mut quiet: Vec<(String, Icon, Option<String>, Action, Rgba)> = Vec::new();
+    if let Some(wl) = &cx.state.wlan {
+        quiet.push((l.pick(texts::page::WLAN).to_string(), Icon::Wlan, Some(fmt::wlan_value(l, wl).to_string()), Action::Open(Screen::Wlan), accent));
     }
     let starts = systems_value(cx);
     if cx.state.offers(Screen::Systems) {
-        let row = Row::new(l.pick(texts::page::DUAL_BOOT)).icon(PURPLE, Icon::Systems);
-        rows.push(match &starts {
-            Some(value) => row.trail(Trail::Value(value)),
-            None => row,
-        });
-        opens.push(Action::Open(Screen::Systems));
+        quiet.push((l.pick(texts::page::DUAL_BOOT).to_string(), Icon::Systems, starts.clone(), Action::Open(Screen::Systems), accent));
     }
-    if !rows.is_empty() {
-        let first_active = opens.iter().position(|open| active.is_some_and(|a| *open == Action::Open(a)));
-        let first = widgets::list_active(&mut c, t, f, y, &rows, first_active);
-        out.extend(hits(&first.rows, &opens));
-        y = first.bottom + t.m.card_gap;
+    quiet.push((l.pick(texts::page::MOUNT).to_string(), Icon::Mount, None, Action::Open(Screen::Mount), t.pal.subtitle));
+    quiet.push((l.pick(texts::page::DECRYPT).to_string(), Icon::Lock, Some(fmt::data(l, &cx.state.data).to_string()), Action::Open(Screen::Decrypt), accent));
+    quiet.push((l.pick(texts::page::ADVANCED).to_string(), Icon::More, None, Action::Open(Screen::Advanced), t.pal.subtitle));
+    quiet.push((l.pick(texts::page::SETTINGS).to_string(), Icon::Gear, None, Action::Open(Screen::Settings), t.pal.subtitle));
+    quiet.push((l.pick(texts::page::WIPE).to_string(), Icon::Wipe, None, Action::Open(Screen::Wipe), t.pal.danger));
+
+    let line_h = m.row_h;
+    let list_top = y;
+    for (k, (title, icon, value, action, tint)) in quiet.iter().enumerate() {
+        let row_top = list_top + line_h * k as f32;
+        let cy = row_top + line_h / 2.0;
+        if active.is_some_and(|a| *action == Action::Open(a)) {
+            c.fill_round_rect(x, row_top + m.dp(2.0), w, line_h - m.dp(4.0), m.card_radius, t.pal.row_press);
+        }
+        let icon_x = x + m.dp(23.0);
+        c.fill_circle(icon_x, cy, m.dp(17.0), mix(t.pal.bg, *tint, if t.dark { 0.22 } else { 0.12 }));
+        icons::glyph(&mut c, *icon, icon_x, cy, m.dp(16.0), *tint);
+        let ink = if *action == Action::Open(Screen::Wipe) { t.pal.danger } else { t.pal.text };
+        c.text_vc(&f.heading, title, x + m.dp(49.0), cy, m.dp(15.0), ink, None);
+        if let Some(value) = value {
+            let vw = c.text_width(&f.body, value, m.sub_px);
+            c.text_vc(&f.body, value, x + w - m.dp(43.0) - vw, cy, m.sub_px, t.pal.subtitle, None);
+        }
+        widgets::chevron(&mut c, t, x + w - m.dp(24.0), cy, t.pal.chevron);
+        if k + 1 < quiet.len() {
+            c.fill_rect(x + m.dp(49.0), row_top + line_h - 1.0, w - m.dp(49.0), 1.0, t.pal.track.with_alpha(if t.dark { 150 } else { 110 }));
+        }
+        out.push(Hit { rect: Rect::new(x, row_top, w, line_h), action: *action });
     }
-    // The four things most often wanted, as tiles; everything else below.
-    let tiles = [
-        widgets::Tile { title: l.pick(texts::page::INSTALL), sub: l.pick(texts::home::TILE_INSTALL), icon: Icon::Install, color: BLUE, hero: true },
-        widgets::Tile { title: l.pick(texts::page::BACKUP), sub: l.pick(texts::home::TILE_BACKUP), icon: Icon::Backup, color: BLUE, hero: false },
-        widgets::Tile { title: l.pick(texts::page::RESTORE), sub: l.pick(texts::home::TILE_RESTORE), icon: Icon::Restore, color: GREEN, hero: false },
-        widgets::Tile { title: l.pick(texts::page::REBOOT), sub: l.pick(texts::home::TILE_REBOOT), icon: Icon::Power, color: ORANGE, hero: false },
-    ];
-    let grid = widgets::action_grid(&mut c, t, f, y, &tiles);
-    out.extend(hits(&grid.rows, &[
-        Action::Open(Screen::Install),
-        Action::Open(Screen::Backup),
-        Action::Open(Screen::Restore),
-        Action::Open(Screen::Reboot),
-    ]));
-    y = grid.bottom + t.m.card_gap;
-    let more_screens = [Screen::Mount, Screen::Decrypt, Screen::Advanced, Screen::Settings, Screen::Wipe];
-    let more_active = active.and_then(|a| more_screens.iter().position(|&s| s == a));
-    let more = widgets::list_active(&mut c, t, f, y, &[
-        Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
-        Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
-        Row::new(l.pick(texts::page::ADVANCED)).icon(SLATE, Icon::More),
-        Row::new(l.pick(texts::page::SETTINGS)).icon(SLATE, Icon::Gear),
-        Row::new(l.pick(texts::page::WIPE)).icon(RED, Icon::Wipe),
-    ], more_active);
-    out.extend(hits(&more.rows, &more_screens.map(Action::Open)));
+    let bottom = list_top + line_h * quiet.len() as f32 + m.dp(10.0);
     // However little it holds, the page scrolls far enough to fold its bar
     // away.
-    let height = fitted(t, more.bottom);
+    let height = fitted(t, bottom);
     Frame { back: false, header: false, fold: None, ..Frame::new(t, c.crop_height(height), out, HOME_TITLE, cards_top) }
 }
-
 /// Root's own page: the managers installed, their modules, and the switch
 /// that patches the new slot after an install.
 pub fn root(cx: &Ctx) -> Frame {
