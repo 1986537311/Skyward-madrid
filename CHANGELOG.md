@@ -70,6 +70,7 @@
 
 - 本定制版仓库：<https://github.com/miyangyang/Skyward-madrid>
 - 上游 Skyward：<https://github.com/kirklin/skyward>（v0.6.1，AGPL-3.0-or-later）
+- 上游 madrid 支持 PR（Lafnaps）：<https://github.com/kirklin/skyward/pull/127>（madrid 适配与槽位保护思路参考）
 - Root 管理参考：<https://github.com/Kinaxie/skyward>
 - KernelSU：<https://github.com/tiann/KernelSU>
 - Magisk：<https://github.com/topjohnwu/Magisk>
