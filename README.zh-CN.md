@@ -6,7 +6,7 @@
 
 Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
-> **定制说明（madrid，OS4.0.36.0.XEOCNXM）**
+> **定制说明（madrid，OS4.0.37.0.XEOCNXM）**
 >
 > 本仓库基于 [Skyward](https://github.com/kirklin/skyward)，已同步至 **0.6.1**，并合并了 [Kinaxie/skyward](https://github.com/Kinaxie/skyward) 的 Root 管理，适配小米 18 Pro Max（madrid）。相对上游修改了界面、下拉快捷面板、主题、系统读数、Root 检测、编译信息和副屏状态显示，并加入槽位切换保护；文件多选等能力采用上游新版实现。完整列表见 [CHANGELOG.md](CHANGELOG.md)。编译：酷安众泰集团门卫大爷。许可证为 AGPL-3.0-or-later（与上游 0.6.1 一致），仓库不包含原厂固件。
 
@@ -206,7 +206,7 @@ target/release/skyward-pack recovery \
 
 ### 在 madrid 上构建
 
-madrid 的 recovery 位于 `vendor_boot` 镜像中，没有单独的 recovery 分区，因此要用对应系统版本的原厂 `vendor_boot.img` 作为基础。从 madrid 的 OS4.0.36.0.XEOCNXM 完整包中取出 `vendor_boot.img`，并在完成上面的 `skyward` 与 `system-init` 构建后运行：
+madrid 的 recovery 位于 `vendor_boot` 镜像中，没有单独的 recovery 分区，因此要用对应系统版本的原厂 `vendor_boot.img` 作为基础。从 madrid 的 OS4.0.37.0.XEOCNXM 完整包中取出 `vendor_boot.img`，并在完成上面的 `skyward` 与 `system-init` 构建后运行：
 
 ```sh
 python scripts/build-madrid.py --stock vendor_boot.img

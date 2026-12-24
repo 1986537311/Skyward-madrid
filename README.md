@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 Skyward is a recovery written in Rust, from scratch.
 
-> **Fork note (madrid, OS4.0.36.0.XEOCNXM)**
+> **Fork note (madrid, OS4.0.37.0.XEOCNXM)**
 >
 > This tree is a modified fork of [Skyward](https://github.com/kirklin/skyward), synced to **0.6.1**, with Root management from [Kinaxie/skyward](https://github.com/Kinaxie/skyward). It is adapted to the Xiaomi 18 Pro Max (madrid) and changes the interface, pull-down quick panel, themes, system readings, Root detection, build information, the rear-panel status display and slot switching guards. See [CHANGELOG.md](CHANGELOG.md) (Chinese) for the full list.
 >
@@ -284,7 +284,7 @@ target/release/skyward-pack recovery \
 
 ### Building for madrid
 
-madrid keeps its recovery inside the `vendor_boot` image rather than in a recovery partition, so the stock `vendor_boot.img` of the matching build is used as the base. Take `vendor_boot.img` out of the full OS4.0.36.0.XEOCNXM package for madrid, then after the `skyward` and `system-init` builds above run:
+madrid keeps its recovery inside the `vendor_boot` image rather than in a recovery partition, so the stock `vendor_boot.img` of the matching build is used as the base. Take `vendor_boot.img` out of the full OS4.0.37.0.XEOCNXM package for madrid, then after the `skyward` and `system-init` builds above run:
 
 ```sh
 python scripts/build-madrid.py --stock vendor_boot.img

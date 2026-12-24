@@ -111,7 +111,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--stock", required=True, type=Path,
-                    help="stock vendor_boot.img from the matching OS4.0.36.0.XEOCNXM package")
+                    help="stock vendor_boot.img from the matching OS4.0.37.0.XEOCNXM package")
     ap.add_argument("--binary", type=Path,
                     default=root / "target/aarch64-linux-android/release/skyward",
                     help="built skyward recovery binary")

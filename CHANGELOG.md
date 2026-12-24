@@ -10,9 +10,32 @@
 
 > 本版在 0.5.2 基础上重做了界面与交互，并补上了下拉快捷面板、文件多选、主题扩展、Root 检测修正等功能。以下按“新增功能 / 界面改进 / 修复 / 系统调用 / 内部接口”列出。
 
+## 2026-12-24 新首页 UI + OS4.0.37.0 适配（已上机）
+
+> 状态：已在 CN `OS4.0.37.0.XEOCNXM` / B 槽上机验证。用该版本 OTA 的原厂 `vendor_boot` 重打并刷入 `vendor_boot_b`；ADB root 正常，`/sys/class/drm/card0-DSI-1` 与 `card0-DSI-2` 均 connected / enabled。真机截图确认新首页；点按「设置」进入设置页、返回、点按「安装」进入安装页（显示 OS4.0.37.0.XEOCNXM / 当前槽位 B）均正常。
+
+### 首页结构重做
+
+- 去掉设备卡、三个胶囊、2×2 宫格和「更多」大卡片
+- 开放式头部：大号设备名 + 右侧电量圆环（百分比 + 充电状态）
+- 全宽存储进度条 + 一行三色状态小点
+- 全宽渐变「安装」主操作卡
+- 一行三列行动条：备份 / 恢复 / 重启，细线分隔
+- 告警保留卡片；工具入口改为无框 hairline 列表（圆形图标、值、chevron）
+- 颜色仍用现有主题与强调色（本次实机为极夜 + 橙色强调）
+- 相关提交：`ac502e0 feat(ui): redesign the home page as an open dashboard`
+
+### OS4.0.37.0.XEOCNXM 重新适配
+
+- 从 OTA `madrid-ota_full-OS4.0.37.0.XEOCNXM-user-17.0-c3b86cf0fe.zip` 只提取 `vendor_boot.img`；新基底 SHA-256：`c8651a3edc232b4b0b85605792ee70b5a25f72741352e22a7715492c329687e5`
+- 新镜像：`work/vendor_boot_skyward_037_ui.img`；SHA-256：`fc9662e0b95666a4f7b2bd02bb4615df6b770920d8b0203fa84b53e30e6acaef`
+- 其中 `skyward`：`3f97ed3ad56cc71ba8ae2b55d9db3240eeecf8e74144470ea838c7252192d2d5`；`system-init`：`6dd28ad1c6d5bce85d731d1d3ae07fe2b3e9e062ea56087b12732356394dd2a3`
+- 旧 0.36 候选镜像保留作记录，不能用于 0.37
+- 真机截图：`work/screens/home_v2_037_live.png`、`after_tap_settings_037.png`、`after_tap_install_037.png`
+
 ## 2026-12-24 新版同步：上游 Skyward 0.6.1
 
-> 状态：已编译并打好候选镜像（`vendor_boot_a` 的基础文件同 CN 0.36），**尚未刷机验证**，等空闲时上机。基线为 kirklin/skyward v0.6.1（`99785c2`），许可证整体改为 AGPL-3.0-or-later（与上游 0.6.1 一致）。
+> 状态：0.6.1 合并完成；随后重做首页并在 OS4.0.37.0 上重新打包、上机验证（见顶部最新条目）。0.36 的旧候选镜像没有刷过，已作废。基线为 kirklin/skyward v0.6.1（`99785c2`），许可证整体改为 AGPL-3.0-or-later（与上游 0.6.1 一致）。
 
 ### 从上游 0.6.1 合并的新功能
 
